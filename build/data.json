@@ -5,9 +5,9 @@
             "spriteSettings": "water",
             "meleeWeapon": "sword",
             "gun": "glock",
-            "skills": ["cyclone", "tsunami"],
-            "health": 100.0,
-            "medium": 100.0,
+            "skills": ["CYCLONE", "TSUNAMI", "GEYSER"],
+            "health": 175.0,
+            "medium": 150.0,
             "mediumChargeRate": 4.0,
             "moveSpeed": 760.0,
             "jumpForce": 1800.0,
@@ -27,12 +27,34 @@
             "spriteSettings": "air",
             "meleeWeapon": "staff",
             "gun": "smg",
-            "skills": ["tornado", "pressure"],
-            "health": 100.0,
+            "skills": ["TORNADO", "PRESSURE", "CURRENT"],
+            "health": 125.0,
+            "medium": 120.0,
+            "mediumChargeRate": 8.0,
+            "moveSpeed": 900.0,
+            "jumpForce": 2100.0,
+            "width": 60.0,
+            "height": 120.0,
+            "hurtBoxWidth": 30.0,
+            "hurtBoxHeight": 60.0,
+            "sounds": {
+                "hurt": "water_hurt.mp3",
+                "jump": "air_jump.mp3",
+                "run": "air_run.mp3",
+                "charge": "air_charge.mp3"
+            }
+        },
+        {
+            "name": "earth",
+            "spriteSettings": "earth",
+            "meleeWeapon": "knuckles",
+            "gun": "shotgun",
+            "skills": ["ROCKSLIDE", "EARTHQUAKE", "LAVA"],
+            "health": 200.0,
             "medium": 100.0,
             "mediumChargeRate": 8.0,
-            "moveSpeed": 1000.0,
-            "jumpForce": 2200.0,
+            "moveSpeed": 700.0,
+            "jumpForce": 2000.0,
             "width": 60.0,
             "height": 120.0,
             "hurtBoxWidth": 30.0,
@@ -54,7 +76,7 @@
             "damage": 5,
             "mediumAffinity": 2,
             "energy": 300.0,
-            "knockback": 50.0,
+            "knockback": 75.0,
             "windupTime": 0.05,
             "activeTime": 0.1,
             "recoveryTime": 0.05,
@@ -75,7 +97,22 @@
             "recoveryTime": 0.02,
             "slowdownFactor": 1.5,
             "stunTime": 0.5,
-            "sound": "staff.mp3"
+            "sound": "staff.wav"
+        },
+        {
+            "name": "knuckles",
+            "hitBoxWidth": 100.0,
+            "hitBoxHeight": 70.0,
+            "damage": 8,
+            "mediumAffinity": 2,
+            "energy": 300.0,
+            "knockback": 100.0,
+            "windupTime": 0.1,
+            "activeTime": 0.1,
+            "recoveryTime": 0.1,
+            "slowdownFactor": 2.0,
+            "stunTime": 1.0,
+            "sound": "staff.wav"
         }
     ],
 
@@ -123,14 +160,14 @@
             "damage": 10,
             "mediumAffinity": 5,
             "reloadTime": 10.0,
-            "range": 10.0,
-            "energy": 10.0,
-            "knockback": 100.0,
-            "slowdownFactor": 10.0,
+            "range": 500.0,
+            "energy": 600.0,
+            "knockback": 200.0,
+            "slowdownFactor": 20.0,
             "stunTime": 0.6,
             "muzzleFlash": "muzzle_flash",
-            "muzzleFlashPositionX": 0.0,
-            "muzzleFlashPositionY": 0.0,
+            "muzzleFlashPositionX": 150.0,
+            "muzzleFlashPositionY": -40.0,
             "fireSound": "shotgun.wav",
             "reloadSound": "reload.wav"
         }
@@ -138,7 +175,7 @@
 
     "skills": [
         {
-            "name": "cyclone",
+            "name": "CYCLONE",
             "particle": "cyclone",
             "input": 0,
             "animationState": 1,
@@ -159,12 +196,12 @@
             "windupTime": 0.0,
             "activeTime": 0.75,
             "recoveryTime": 0.0,
-            "slowdownFactor": 10.0,
+            "slowdownFactor": 0.25,
             "stunTime": 0.5,
-            "sound": "cyclone.mp3"
+            "sound": "cyclone.wav"
         },
         {
-            "name": "tsunami",
+            "name": "TSUNAMI",
             "particle": "tsunami",
             "input": 3,
             "animationState": 6,
@@ -187,15 +224,41 @@
             "recoveryTime": 0.05,
             "slowdownFactor": 2.0,
             "stunTime": 0.75,
-            "sound": "cyclone.mp3"
+            "sound": "tsunami.wav"
         },
         {
-            "name": "tornado",
+            "name": "GEYSER",
+            "particle": "geyser",
+            "input": 4,
+            "animationState": 15,
+            "forceX": 0.0,
+            "forceY": 0.0,
+            "upHitBoxWidth": 120.0,
+            "upHitBoxHeight": 10000.0,
+            "downHitBoxWidth": 120.0,
+            "downHitBoxHeight": 1000.0,
+            "forwardHitBoxWidth": 10.0,
+            "forwardHitBoxHeight": 120.0,
+            "backwardHitBoxWidth": 10.0,
+            "backwardHitBoxHeight": 120.0,
+            "damage": 15,
+            "energy": 1000.0,
+            "knockback": 50.0,
+            "mediumCost": 30.0,
+            "windupTime": 0.0,
+            "activeTime": 1.5,
+            "recoveryTime": 0.0,
+            "slowdownFactor": 10.0,
+            "stunTime": 0.5,
+            "sound": "cyclone.wav"
+        },
+        {
+            "name": "TORNADO",
             "particle": "tornado",
             "input": 0,
             "animationState": 1,
             "forceX": 0.0,
-            "forceY": 1500.0,
+            "forceY": 3000.0,
             "upHitBoxWidth": 120.0,
             "upHitBoxHeight": 30.0,
             "downHitBoxWidth": 120.0,
@@ -204,19 +267,19 @@
             "forwardHitBoxHeight": 120.0,
             "backwardHitBoxWidth": 30.0,
             "backwardHitBoxHeight": 120.0,
-            "damage": 10,
+            "damage": 30,
             "energy": 1000.0,
-            "knockback": 200.0,
-            "mediumCost": 10.0,
+            "knockback": 50.0,
+            "mediumCost": 30.0,
             "windupTime": 0.0,
-            "activeTime": 0.50,
+            "activeTime": 0.75,
             "recoveryTime": 0.0,
             "slowdownFactor": 10.0,
-            "stunTime": 0.5,
+            "stunTime": 1.0,
             "sound": "woosh.wav"
         },
         {
-            "name": "pressure",
+            "name": "PRESSURE",
             "particle": "pressure",
             "input": 3,
             "animationState": 6,
@@ -230,7 +293,7 @@
             "forwardHitBoxHeight": 120.0,
             "backwardHitBoxWidth": 0.0,
             "backwardHitBoxHeight": 0.0,
-            "damage": 25,
+            "damage": 40,
             "energy": 1000.0,
             "knockback": 200.0,
             "mediumCost": 30.0,
@@ -238,8 +301,112 @@
             "activeTime": 0.1,
             "recoveryTime": 0.05,
             "slowdownFactor": 2.0,
-            "stunTime": 0.75,
+            "stunTime": 1.0,
             "sound": "woosh.wav"
+        },
+        {
+            "name": "CURRENT",
+            "particle": "current",
+            "input": 4,
+            "animationState": 1,
+            "forceX": 0.0,
+            "forceY": 0.0,
+            "upHitBoxWidth": 120.0,
+            "upHitBoxHeight": 30.0,
+            "downHitBoxWidth": 120.0,
+            "downHitBoxHeight": 30.0,
+            "forwardHitBoxWidth": 30.0,
+            "forwardHitBoxHeight": 120.0,
+            "backwardHitBoxWidth": 30.0,
+            "backwardHitBoxHeight": 120.0,
+            "damage": 5,
+            "energy": 200.0,
+            "knockback": 300.0,
+            "mediumCost": 60.0,
+            "windupTime": 0.0,
+            "activeTime": 5.0,
+            "recoveryTime": 0.0,
+            "slowdownFactor": 0.35,
+            "stunTime": 0.5,
+            "sound": "current.wav"
+        },
+        {
+            "name": "ROCKSLIDE",
+            "particle": "rockslide",
+            "input": 3,
+            "animationState": 6,
+            "forceX": 0.0,
+            "forceY": -1000.0,
+            "upHitBoxWidth": 0.0,
+            "upHitBoxHeight": 0.0,
+            "downHitBoxWidth": 0.0,
+            "downHitBoxHeight": 0.0,
+            "forwardHitBoxWidth": 240.0,
+            "forwardHitBoxHeight": 120.0,
+            "backwardHitBoxWidth": 0.0,
+            "backwardHitBoxHeight": 0.0,
+            "damage": 8,
+            "energy": 2000.0,
+            "knockback": 50.0,
+            "mediumCost": 10.0,
+            "windupTime": 0.0,
+            "activeTime": 0.1,
+            "recoveryTime": 0.0,
+            "slowdownFactor": 0.25,
+            "stunTime": 0.75,
+            "sound": "smash.wav"
+        },
+        {
+            "name": "EARTHQUAKE",
+            "particle": "earthquake",
+            "input": 0,
+            "animationState": 15,
+            "forceX": 0.0,
+            "forceY": 0.0,
+            "upHitBoxWidth": 0.0,
+            "upHitBoxHeight": 0.0,
+            "downHitBoxWidth": 360.0,
+            "downHitBoxHeight": 120.0,
+            "forwardHitBoxWidth": 0.0,
+            "forwardHitBoxHeight": 0.0,
+            "backwardHitBoxWidth": 0.0,
+            "backwardHitBoxHeight": 0.0,
+            "damage": 15,
+            "energy": 1000.0,
+            "knockback": 50.0,
+            "mediumCost": 30.0,
+            "windupTime": 0.1,
+            "activeTime": 1.5,
+            "recoveryTime": 0.0,
+            "slowdownFactor": 1000.0,
+            "stunTime": 0.5,
+            "sound": "earthquake.wav"
+        },
+        {
+            "name": "LAVA",
+            "particle": "lava",
+            "input": 4,
+            "animationState": 6,
+            "forceX": 0.0,
+            "forceY": -1000.0,
+            "upHitBoxWidth": 0.0,
+            "upHitBoxHeight": 0.0,
+            "downHitBoxWidth": 0.0,
+            "downHitBoxHeight": 0.0,
+            "forwardHitBoxWidth": 240.0,
+            "forwardHitBoxHeight": 120.0,
+            "backwardHitBoxWidth": 240.0,
+            "backwardHitBoxHeight": 1200.0,
+            "damage": 16,
+            "energy": 2000.0,
+            "knockback": 50.0,
+            "mediumCost": 40.0,
+            "windupTime": 0.0,
+            "activeTime": 1.0,
+            "recoveryTime": 0.0,
+            "slowdownFactor": 10.0,
+            "stunTime": 2.0,
+            "sound": "lava.wav"
         }
     ],
 
@@ -258,7 +425,7 @@
                 "active": 1,
                 "recovery": 1,
                 "gun": 2,
-                "charge": 2,
+                "charge": 1,
                 "stun": 1
             },
             "frameRates" : {
@@ -298,7 +465,7 @@
                 "recovery": 1,
                 "gun": 2,
                 "stun": 1,
-                "charge": 2
+                "charge": 1
             },
             "frameRates" : {
                 "idle": 6.0,
@@ -320,7 +487,46 @@
                 "recovery": "water_recovery.fs",
                 "gun": "water_gun.fs",
                 "stun": "stun.fs",
-                "charge": "bloom.fs"
+                "charge": "glitch.fs"
+            }
+        },
+        {
+            "name": "earth",
+            "spriteScale": 1.25,
+            "spriteOffsetX": -120.0,
+            "spriteOffsetY": -20.0,
+            "frameCounts": {
+                "idle": 3,
+                "jump": 2,
+                "run": 5,
+                "windup": 3,
+                "active": 1,
+                "recovery": 1,
+                "gun": 3,
+                "stun": 1,
+                "charge": 1
+            },
+            "frameRates" : {
+                "idle": 6.0,
+                "jump": 12.0,
+                "run": 12.0,
+                "windup": 12.0,
+                "active": 12.0,
+                "recovery": 12.0,
+                "gun": 3.0,
+                "stun": 12.0,
+                "charge": 6.0
+            },
+            "shaders": {
+                "idle": "water_idle.fs",
+                "jump": "water_jump.fs",
+                "run": "water_run.fs",
+                "windup": "water_windup.fs",
+                "active": "water_active.fs",
+                "recovery": "water_recovery.fs",
+                "gun": "water_gun.fs",
+                "stun": "stun.fs",
+                "charge": "glitch.fs"
             }
         }
     ],
@@ -342,6 +548,7 @@
             "rotationMax": 0.0,
             "lifetimeMin": 1.0,
             "lifetimeMax": 2.0,
+            "emissionTotalTime": 0.75,
             "numParticles": 100,
             "colorBound1": {
                 "r": 94.0,
@@ -362,17 +569,49 @@
             "texture": "particles/default.png",
             "velocityXMin": 500.0,
             "velocityXMax": 4000.0,
-            "velocityYMin": -200.0,
-            "velocityYMax": 0.0,
+            "velocityYMin": -800.0,
+            "velocityYMax": 800.0,
             "accelerationX": 0.0,
             "accelerationY": 4000.0,
-            "scaleMin": 0.125,
-            "scaleMax": 0.25,
+            "scaleMin": 0.05,
+            "scaleMax": 0.125,
             "rotationMin": 0.0,
             "rotationMax": 0.0,
             "lifetimeMin": 1.0,
             "lifetimeMax": 2.0,
-            "numParticles": 400,
+            "emissionTotalTime": 0.0,
+            "numParticles": 800,
+            "colorBound1": {
+                "r": 94.0,
+                "g": 176.0,
+                "b": 255.0,
+                "a": 220.0
+            },
+            "colorBound2": {
+                "r": 94.0,
+                "g": 176.0,
+                "b": 200.0,
+                "a": 50.0
+            }
+        },
+        {
+            "name": "geyser",
+            "shader": "",
+            "texture": "particles/default.png",
+            "velocityXMin": -50.0,
+            "velocityXMax": 50.0,
+            "velocityYMin": -5000.0,
+            "velocityYMax": 2000.0,
+            "accelerationX": 0.0,
+            "accelerationY": 4000.0,
+            "scaleMin": 0.25,
+            "scaleMax": 0.5,
+            "rotationMin": 0.0,
+            "rotationMax": 0.0,
+            "lifetimeMin": 1.0,
+            "lifetimeMax": 2.0,
+            "emissionTotalTime": 1.5,
+            "numParticles": 100,
             "colorBound1": {
                 "r": 94.0,
                 "g": 176.0,
@@ -402,6 +641,7 @@
             "rotationMax": 360.0,
             "lifetimeMin": 1.0,
             "lifetimeMax": 2.0,
+            "emissionTotalTime": 0.0,
             "numParticles": 100,
             "colorBound1": {
                 "r": 255.0,
@@ -432,6 +672,7 @@
             "rotationMax": 360.0,
             "lifetimeMin": 1.0,
             "lifetimeMax": 2.0,
+            "emissionTotalTime": 0.0,
             "numParticles": 100,
             "colorBound1": {
                 "r": 255.0,
@@ -444,6 +685,130 @@
                 "g": 255.0,
                 "b": 255.0,
                 "a": 50.0
+            }
+        },
+        {
+            "name": "current",
+            "shader": "",
+            "texture": "particles/air.png",
+            "velocityXMin": -1000.0,
+            "velocityXMax": 1000.0,
+            "velocityYMin": -1000.0,
+            "velocityYMax": 1000.0,
+            "accelerationX": 0.0,
+            "accelerationY": 0.0,
+            "scaleMin": 0.25,
+            "scaleMax": 0.5,
+            "rotationMin": 0.0,
+            "rotationMax": 360.0,
+            "lifetimeMin": 0.2,
+            "lifetimeMax": 0.5,
+            "emissionTotalTime": 5.0,
+            "numParticles": 100,
+            "colorBound1": {
+                "r": 255.0,
+                "g": 255.0,
+                "b": 255.0,
+                "a": 255.0
+            },
+            "colorBound2": {
+                "r": 255.0,
+                "g": 255.0,
+                "b": 255.0,
+                "a": 50.0
+            }
+        },
+        {
+            "name": "rockslide",
+            "shader": "",
+            "texture": "particles/earth.png",
+            "velocityXMin": 500.0,
+            "velocityXMax": 4000.0,
+            "velocityYMin": 0.0,
+            "velocityYMax": 0.0,
+            "accelerationX": 0.0,
+            "accelerationY": 4000.0,
+            "scaleMin": 0.3,
+            "scaleMax": 0.5,
+            "rotationMin": 0.0,
+            "rotationMax": 360.0,
+            "lifetimeMin": 1.0,
+            "lifetimeMax": 2.0,
+            "emissionTotalTime": 0.1,
+            "numParticles": 1,
+            "colorBound1": {
+                "r": 255.0,
+                "g": 255.0,
+                "b": 255.0,
+                "a": 255.0
+            },
+            "colorBound2": {
+                "r": 200.0,
+                "g": 200.0,
+                "b": 200.0,
+                "a": 255.0
+            }
+        },
+        {
+            "name": "earthquake",
+            "shader": "",
+            "texture": "particles/earth.png",
+            "velocityXMin": -400.0,
+            "velocityXMax": 400.0,
+            "velocityYMin": -100.0,
+            "velocityYMax": 0.0,
+            "accelerationX": 0.0,
+            "accelerationY": 4000.0,
+            "scaleMin": 0.3,
+            "scaleMax": 0.5,
+            "rotationMin": 0.0,
+            "rotationMax": 360.0,
+            "lifetimeMin": 1.0,
+            "lifetimeMax": 2.0,
+            "emissionTotalTime": 1.5,
+            "numParticles": 1,
+            "colorBound1": {
+                "r": 255.0,
+                "g": 255.0,
+                "b": 255.0,
+                "a": 255.0
+            },
+            "colorBound2": {
+                "r": 200.0,
+                "g": 200.0,
+                "b": 200.0,
+                "a": 255.0
+            }
+        },
+        {
+            "name": "lava",
+            "shader": "",
+            "texture": "particles/default.png",
+            "velocityXMin": -4000.0,
+            "velocityXMax": 4000.0,
+            "velocityYMin": 0.0,
+            "velocityYMax": 0.0,
+            "accelerationX": 0.0,
+            "accelerationY": 4000.0,
+            "scaleMin": 0.3,
+            "scaleMax": 0.5,
+            "rotationMin": 0.0,
+            "rotationMax": 360.0,
+            "lifetimeMin": 1.0,
+            "lifetimeMax": 2.0,
+            "emissionTotalTime": 1.0,
+            "numParticles": 10,
+            "colorBound1": {
+                "r": 251.0,
+                "g": 84.0,
+                "b": 43.0,
+                "a": 255.0
+            },
+            "colorBound2": {
+                "r": 135.0,
+                "g": 46.0,
+                "b": 24.0,
+                "a": 255.0
             }
         },
         {
@@ -462,6 +827,7 @@
             "rotationMax": 0.0,
             "lifetimeMin": 0.01,
             "lifetimeMax": 0.2,
+            "emissionTotalTime": 0.0,
             "numParticles": 100,
             "colorBound1": {
                 "r": 50.0,
@@ -486,12 +852,13 @@
             "velocityYMax": 200.0,
             "accelerationX": 0.0,
             "accelerationY": 0.0,
-            "scaleMin": 0.25,
-            "scaleMax": 0.5,
+            "scaleMin": 0.125,
+            "scaleMax": 0.25,
             "rotationMin": 0.0,
             "rotationMax": 0.0,
             "lifetimeMin": 0.01,
             "lifetimeMax": 0.2,
+            "emissionTotalTime": 0.0,
             "numParticles": 100,
             "colorBound1": {
                 "r": 255.0,
@@ -516,8 +883,32 @@
             "debrisTexture": "materials/dirt.png",
             "debrisTextureNumSquares": 2,
             "density": 1.0,
-            "energyCapacity": 100.0,
-            "debrisEnergyCapacity": 500.0,
+            "energyCapacity": 500.0,
+            "debrisEnergyCapacity": 10000.0,
+            "particle": "material_burst_default",
+            "sound": "impact_dirt"
+        },
+        {
+            "name": "black",
+            "texture": "materials/black.png",
+            "textureNumSquares": 2,
+            "debrisTexture": "materials/black.png",
+            "debrisTextureNumSquares": 2,
+            "density": 1.0,
+            "energyCapacity": 500.0,
+            "debrisEnergyCapacity": 10000.0,
+            "particle": "material_burst_default",
+            "sound": "impact_dirt"
+        },
+        {
+            "name": "black_barrier",
+            "texture": "materials/black.png",
+            "textureNumSquares": 2,
+            "debrisTexture": "materials/black.png",
+            "debrisTextureNumSquares": 2,
+            "density": 1.0,
+            "energyCapacity": 10000.0,
+            "debrisEnergyCapacity": 10000.0,
             "particle": "material_burst_default",
             "sound": "impact_dirt"
         },
@@ -545,6 +936,7 @@
             "options": [
                 {
                     "text": "Singleplayer Match",
+                    "id": "singleplayer", "up": "", "down": "multiplayer", "left": "", "right": "",
                     "positionX": 0.0, "positionY": 100.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -563,6 +955,7 @@
                 },
                 {
                     "text": "Multiplayer Match",
+                    "id": "multiplayer", "up": "singleplayer", "down": "tutorial", "left": "", "right": "",
                     "positionX": 0.0, "positionY": 160.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -581,6 +974,7 @@
                 },
                 {
                     "text": "How to Play",
+                    "id": "tutorial", "up": "multiplayer", "down": "", "left": "", "right": "",
                     "positionX": 0.0, "positionY": 220.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -616,6 +1010,7 @@
             "options": [
                 {
                     "text": "Back",
+                    "id": "back", "up": "earth", "down": "", "left": "", "right": "earth",
                     "positionX": -900.0, "positionY": 400.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -628,19 +1023,20 @@
                     "hoverImage": "",
                     "centered": false,
                     "color": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 255.0},
-                    "hoverColor": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 100.0},
+                    "hoverColor": {"r": 255.0, "g": 0.0, "b": 0.0, "a": 255.0},
                     "instanceIdKey": "",
                     "instanceIdValue": ""
                 },
                 {
                     "text": "",
+                    "id": "water", "up": "", "down": "air", "left": "back", "right": "",
                     "image": "menu/water_button.png",
                     "hoverImage": "menu/water_portrait.png",
-                    "positionX": 1050, "positionY": 150.0,
+                    "positionX": 200, "positionY": -225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "cpu_select",
                     "isLevel": false,
@@ -652,13 +1048,14 @@
                 },
                 {
                     "text": "",
+                    "id": "air", "up": "water", "down": "earth", "left": "back", "right": "",
                     "image": "menu/air_button.png",
                     "hoverImage": "menu/air_portrait.png",
-                    "positionX": 1050, "positionY": 375.0,
+                    "positionX": 200, "positionY": 0.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "cpu_select",
                     "isLevel": false,
@@ -670,13 +1067,14 @@
                 },
                 {
                     "text": "",
+                    "id": "earth", "up": "air", "down": "back", "left": "back", "right": "",
                     "image": "menu/earth_button.png",
                     "hoverImage": "menu/earth_portrait.png",
-                    "positionX": 1050, "positionY": 600.0,
+                    "positionX": 200, "positionY": 225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "cpu_select",
                     "isLevel": false,
@@ -705,26 +1103,26 @@
             "imageElements": [
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 150.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": -225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 375.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 0.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 600.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/circle.png",
                     "positionX": -800, "positionY": -350,
-                    "scale": 0.6,
+                    "scale": 1.2,
                     "centered": false
                 }
             ]
@@ -738,6 +1136,7 @@
             "options": [
                 {
                     "text": "Back",
+                    "id": "back", "up": "earth", "down": "", "left": "", "right": "earth",
                     "positionX": -900.0, "positionY": 400.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -750,19 +1149,20 @@
                     "hoverImage": "",
                     "centered": false,
                     "color": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 255.0},
-                    "hoverColor": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 100.0},
+                    "hoverColor": {"r": 255.0, "g": 0.0, "b": 0.0, "a": 255.0},
                     "instanceIdKey": "",
                     "instanceIdValue": ""
                 },
                 {
                     "text": "",
+                    "id": "water", "up": "", "down": "air", "left": "back", "right": "",
                     "image": "menu/water_button.png",
                     "hoverImage": "menu/water_portrait.png",
-                    "positionX": 1050, "positionY": 150.0,
+                    "positionX": 200, "positionY": -225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "player_2_select",
                     "isLevel": false,
@@ -774,13 +1174,14 @@
                 },
                 {
                     "text": "",
+                    "id": "air", "up": "water", "down": "earth", "left": "back", "right": "",
                     "image": "menu/air_button.png",
                     "hoverImage": "menu/air_portrait.png",
-                    "positionX": 1050, "positionY": 375.0,
+                    "positionX": 200, "positionY": 0.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "player_2_select",
                     "isLevel": false,
@@ -792,13 +1193,14 @@
                 },
                 {
                     "text": "",
+                    "id": "earth", "up": "air", "down": "back", "left": "back", "right": "",
                     "image": "menu/earth_button.png",
                     "hoverImage": "menu/earth_portrait.png",
-                    "positionX": 1050, "positionY": 600.0,
+                    "positionX": 200, "positionY": 225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "player_2_select",
                     "isLevel": false,
@@ -827,26 +1229,26 @@
             "imageElements": [
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 150.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": -225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 375.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 0.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 600.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/circle.png",
                     "positionX": -800, "positionY": -350,
-                    "scale": 0.6,
+                    "scale": 1.2,
                     "centered": false
                 }
             ]
@@ -860,6 +1262,7 @@
             "options": [
                 {
                     "text": "Back",
+                    "id": "back", "up": "earth", "down": "", "left": "", "right": "earth",
                     "positionX": -900.0, "positionY": 400.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -872,19 +1275,20 @@
                     "hoverImage": "",
                     "centered": false,
                     "color": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 255.0},
-                    "hoverColor": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 100.0},
+                    "hoverColor": {"r": 255.0, "g": 0.0, "b": 0.0, "a": 255.0},
                     "instanceIdKey": "",
                     "instanceIdValue": ""
                 },
                 {
                     "text": "",
+                    "id": "water", "up": "", "down": "air", "left": "back", "right": "",
                     "image": "menu/water_button.png",
                     "hoverImage": "menu/water_portrait.png",
-                    "positionX": 1050, "positionY": 150.0,
+                    "positionX": 200, "positionY": -225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "stage_select",
                     "isLevel": false,
@@ -896,13 +1300,14 @@
                 },
                 {
                     "text": "",
+                    "id": "air", "up": "water", "down": "earth", "left": "back", "right": "",
                     "image": "menu/air_button.png",
                     "hoverImage": "menu/air_portrait.png",
-                    "positionX": 1050, "positionY": 375.0,
+                    "positionX": 200, "positionY": 0.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "stage_select",
                     "isLevel": false,
@@ -914,13 +1319,14 @@
                 },
                 {
                     "text": "",
+                    "id": "earth", "up": "air", "down": "back", "left": "back", "right": "",
                     "image": "menu/earth_button.png",
                     "hoverImage": "menu/earth_portrait.png",
-                    "positionX": 1050, "positionY": 600.0,
+                    "positionX": 200, "positionY": 225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "stage_select",
                     "isLevel": false,
@@ -949,26 +1355,26 @@
             "imageElements": [
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 150.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": -225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 375.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 0.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 600.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/circle.png",
                     "positionX": -800, "positionY": -350,
-                    "scale": 0.6,
+                    "scale": 1.2,
                     "centered": false
                 }
             ]
@@ -982,6 +1388,7 @@
             "options": [
                 {
                     "text": "Back",
+                    "id": "back", "up": "earth", "down": "", "left": "", "right": "earth",
                     "positionX": -900.0, "positionY": 400.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -994,19 +1401,20 @@
                     "hoverImage": "",
                     "centered": false,
                     "color": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 255.0},
-                    "hoverColor": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 100.0},
+                    "hoverColor": {"r": 255.0, "g": 0.0, "b": 0.0, "a": 255.0},
                     "instanceIdKey": "",
                     "instanceIdValue": ""
                 },
                 {
                     "text": "",
+                    "id": "water", "up": "", "down": "air", "left": "back", "right": "",
                     "image": "menu/water_button.png",
                     "hoverImage": "menu/water_portrait.png",
-                    "positionX": 1050, "positionY": 150.0,
+                    "positionX": 200, "positionY": -225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "stage_select_multiplayer",
                     "isLevel": false,
@@ -1018,13 +1426,14 @@
                 },
                 {
                     "text": "",
+                    "id": "air", "up": "water", "down": "earth", "left": "back", "right": "",
                     "image": "menu/air_button.png",
                     "hoverImage": "menu/air_portrait.png",
-                    "positionX": 1050, "positionY": 375.0,
+                    "positionX": 200, "positionY": 0.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "stage_select_multiplayer",
                     "isLevel": false,
@@ -1036,13 +1445,14 @@
                 },
                 {
                     "text": "",
+                    "id": "earth", "up": "air", "down": "back", "left": "back", "right": "",
                     "image": "menu/earth_button.png",
                     "hoverImage": "menu/earth_portrait.png",
-                    "positionX": 1050, "positionY": 600.0,
+                    "positionX": 200, "positionY": 225.0,
                     "hoverImagePositionX": -800, "hoverImagePositionY": -350,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
-                    "scale": 0.2,
-                    "hoverImageScale": 0.3,
+                    "scale": 0.8,
+                    "hoverImageScale": 1.2,
                     "subtext": "",
                     "screenToLoad": "stage_select_multiplayer",
                     "isLevel": false,
@@ -1071,26 +1481,26 @@
             "imageElements": [
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 150.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": -225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 375.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 0.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/locked_button.png",
-                    "positionX": 1500, "positionY": 600.0,
-                    "scale": 0.2,
+                    "positionX": 650, "positionY": 225.0,
+                    "scale": 0.8,
                     "centered": true
                 },
                 {
                     "texture": "menu/circle.png",
                     "positionX": -800, "positionY": -350,
-                    "scale": 0.6,
+                    "scale": 1.2,
                     "centered": false
                 }
             ]
@@ -1104,6 +1514,7 @@
             "options": [
                 {
                     "text": "Back",
+                    "id": "back", "up": "stage_underground", "down": "", "left": "", "right": "stage_underground",
                     "positionX": -900.0, "positionY": 400.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -1116,12 +1527,13 @@
                     "hoverImage": "",
                     "centered": false,
                     "color": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 255.0},
-                    "hoverColor": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 100.0},
+                    "hoverColor": {"r": 255.0, "g": 0.0, "b": 0.0, "a": 255.0},
                     "instanceIdKey": "",
                     "instanceIdValue": ""
                 },
                 {
-                    "text": "Blood Forest",
+                    "text": "Sandalwoods",
+                    "id": "stage_sandalwoods", "up": "", "down": "stage_underground", "left": "back", "right": "",
                     "positionX": 0.0, "positionY": -150.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -1140,14 +1552,15 @@
                 },
                 {
                     "text": "Underground",
+                    "id": "stage_underground", "up": "stage_sandalwoods", "down": "back", "left": "back", "right": "",
                     "positionX": 0.0, "positionY": -90.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
                     "scale": 64.0,
                     "hoverImageScale": 1.0,
                     "subtext": "",
-                    "screenToLoad": "player_1_select_multiplayer",
-                    "isLevel": false,
+                    "screenToLoad": "wall",
+                    "isLevel": true,
                     "image": "",
                     "hoverImage": "",
                     "centered": true,
@@ -1235,6 +1648,7 @@
             "options": [
                 {
                     "text": "Back",
+                    "id": "back", "up": "stage_underground", "down": "", "left": "", "right": "stage_underground",
                     "positionX": -900.0, "positionY": 400.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -1247,12 +1661,13 @@
                     "hoverImage": "",
                     "centered": false,
                     "color": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 255.0},
-                    "hoverColor": {"r": 255.0, "g": 255.0, "b": 255.0, "a": 100.0},
+                    "hoverColor": {"r": 255.0, "g": 0.0, "b": 0.0, "a": 255.0},
                     "instanceIdKey": "",
                     "instanceIdValue": ""
                 },
                 {
-                    "text": "Blood Forest",
+                    "text": "Sandalwoods",
+                    "id": "stage_sandalwoods", "up": "", "down": "stage_underground", "left": "back", "right": "",
                     "positionX": 0.0, "positionY": -150.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
@@ -1271,14 +1686,15 @@
                 },
                 {
                     "text": "Underground",
+                    "id": "stage_underground", "up": "stage_sandalwoods", "down": "back", "left": "back", "right": "",
                     "positionX": 0.0, "positionY": -90.0,
                     "hoverImagePositionX": 0.0, "hoverImagePositionY": 0.0,
                     "subtextPositionX": 0.0, "subtextPositionY": 0.0,
                     "scale": 64.0,
                     "hoverImageScale": 1.0,
                     "subtext": "",
-                    "screenToLoad": "player_1_select_multiplayer",
-                    "isLevel": false,
+                    "screenToLoad": "wall",
+                    "isLevel": true,
                     "image": "",
                     "hoverImage": "",
                     "centered": true,
@@ -1362,16 +1778,26 @@
     "levels": [
         {
             "name": "forest",
-            "title": "Blood Forest",
+            "title": "Sandalwoods",
             "subtitle": "Strife to the death.",
             "postProcessingShader": "forest_overlay.fs",
             "transitionShader": "level_start.fs",
             "levelEndShader": "level_end.fs",
-            "music": "default",
+            "music": "ambience1.ogg",
             "player1PositionX": -500.0,
             "player1PositionY": 175.0,
             "player2PositionX": 500.0,
             "player2PositionY": 175.0,
+            "navigationNodes": [
+                {
+                    "positionX": -500.0,
+                    "positionY": 175.0
+                },
+                {
+                    "positionX": 500.0,
+                    "positionY": 175.0
+                }
+            ],
             "backgroundElements": [
                 {
                     "texture": "layers/trees_3.png",
@@ -1407,70 +1833,50 @@
                     "parallax": 1.15,
                     "loopX": true,
                     "loopY": false,
-                    "scale": 0.6,
+                    "scale": 0.4,
                     "offsetX": 0.0,
-                    "offsetY": 700.0
+                    "offsetY": 900.0
                 },
                 {
                     "texture": "layers/foreground_1.png",
                     "parallax": 1.3,
                     "loopX": true,
                     "loopY": false,
-                    "scale": 0.6,
+                    "scale": 0.4,
                     "offsetX": 0.0,
-                    "offsetY": 780.0
+                    "offsetY": 980.0
                 }
             ],
             "destructibleBodies": [
                 {
                     "dynamic": false,
                     "material": "dirt",
-                    "positionX": 0,
-                    "positionY": 400.0,
-                    "rotation": 0,
-                    "width": 2000.0,
-                    "height": 50.0,
-                    "squareSize": 100
-                },
-                {
-                    "dynamic": false,
-                    "material": "dirt",
-                    "positionX": -650.0,
-                    "positionY": 525.0,
-                    "rotation": 0,
-                    "width": 700.0,
-                    "height": 200.0,
-                    "squareSize": 20
-                },
-                {
-                    "dynamic": false,
-                    "material": "dirt",
-                    "positionX": 650.0,
-                    "positionY": 525.0,
-                    "rotation": 0,
-                    "width": 700.0,
-                    "height": 200.0,
-                    "squareSize": 20
-                },
-                {
-                    "dynamic": false,
-                    "material": "dirt",
                     "positionX": -500.0,
-                    "positionY": 100.0,
+                    "positionY": 300.0,
                     "rotation": 0,
                     "width": 500.0,
                     "height": 50.0,
-                    "squareSize": 100
+                    "squareSize": 200
                 },
                 {
                     "dynamic": false,
                     "material": "dirt",
                     "positionX": 500.0,
-                    "positionY": 100.0,
+                    "positionY": 300.0,
                     "rotation": 0,
                     "width": 500.0,
                     "height": 50.0,
-                    "squareSize": 100
+                    "squareSize": 200
+                },
+                {
+                    "dynamic": false,
+                    "material": "dirt",
+                    "positionX": 0.0,
+                    "positionY": 300.0,
+                    "rotation": 0,
+                    "width": 50.0,
+                    "height": 500.0,
+                    "squareSize": 200
                 },
                 {
                     "dynamic": false,
@@ -1507,103 +1913,102 @@
         },
         {
             "name": "wall",
+            "title": "Underground",
+            "subtitle": "Strife to the death.",
+            "postProcessingShader": "underground.fs",
+            "transitionShader": "level_start.fs",
+            "levelEndShader": "level_end.fs",
+            "music": "ambience1.wav",
             "player1PositionX": -500.0,
-            "player1PositionY": 275.0,
+            "player1PositionY": -800.0,
             "player2PositionX": 500.0,
-            "player2PositionY": 275.0,
+            "player2PositionY": -800.0,
+            "navigationNodes": [
+                {
+                    "positionX": -500.0,
+                    "positionY": 175.0
+                },
+                {
+                    "positionX": 500.0,
+                    "positionY": 175.0
+                }
+            ],
+            "backgroundElements": [
+                {
+                    "texture": "layers/underground.png",
+                    "parallax": 0.5,
+                    "loopX": true,
+                    "loopY": true,
+                    "scale": 1,
+                    "offsetX": 0.0,
+                    "offsetY": 0.0
+                }
+            ],
+            "foregroundElements": [
+            ],
             "destructibleBodies": [
                 {
-                    "dynamic": true,
+                    "dynamic": false,
+                    "material": "black_barrier",
                     "positionX": 0,
-                    "positionY": -150.0,
+                    "positionY": 875.0,
                     "rotation": 0,
-                    "width": 400.0,
-                    "height": 1000.0,
-                    "energyCapacity": 100.0,
-                    "debrisEnergyCapacity": 100000000000000.0,
-                    "squareSize": 20
-                },
-                {
-                    "dynamic": false,
-                    "positionX": -950,
-                    "positionY": 100.0,
-                    "rotation": 0,
-                    "width": 400.0,
+                    "width": 2000.0,
                     "height": 500.0,
-                    "energyCapacity": 100.0,
-                    "debrisEnergyCapacity": 400.0,
-                    "squareSize": 20
-                },
-                {
-                    "dynamic": false,
-                    "positionX": 950,
-                    "positionY": 100.0,
-                    "rotation": 0,
-                    "width": 400.0,
-                    "height": 500.0,
-                    "energyCapacity": 100.0,
-                    "debrisEnergyCapacity": 400.0,
-                    "squareSize": 20
-                },
-                {
-                    "dynamic": false,
-                    "positionX": 0,
-                    "positionY": 600.0,
-                    "rotation": 0,
-                    "width": 2400.0,
-                    "height": 500.0,
-                    "energyCapacity": 10000000.0,
-                    "debrisEnergyCapacity": 500.0,
                     "squareSize": 200
                 },
                 {
                     "dynamic": false,
-                    "positionX": 1175.0,
+                    "material": "black_barrier",
+                    "positionX": 975.0,
                     "positionY": 200.0,
                     "rotation": 0,
                     "width": 50.0,
-                    "height": 5000.0,
-                    "energyCapacity": 10000000.0,
-                    "debrisEnergyCapacity": 500.0,
+                    "height": 20000.0,
                     "squareSize": 200
                 },
                 {
                     "dynamic": false,
-                    "positionX": -1175.0,
+                    "material": "black_barrier",
+                    "positionX": -975.0,
                     "positionY": 200.0,
                     "rotation": 0,
                     "width": 50.0,
-                    "height": 5000.0,
-                    "energyCapacity": 10000000.0,
-                    "debrisEnergyCapacity": 500.0,
+                    "height": 20000.0,
+                    "squareSize": 200
+                },
+                {
+                    "dynamic": false,
+                    "material": "black",
+                    "positionX": 0.0,
+                    "positionY": 300.0,
+                    "rotation": 0,
+                    "width": 5000.0,
+                    "height": 50.0,
+                    "squareSize": 200
+                },
+                {
+                    "dynamic": false,
+                    "material": "black",
+                    "positionX": 0.0,
+                    "positionY": 0.0,
+                    "rotation": 0,
+                    "width": 5000.0,
+                    "height": 50.0,
+                    "squareSize": 200
+                },
+                {
+                    "dynamic": false,
+                    "material": "black",
+                    "positionX": 0.0,
+                    "positionY": -300.0,
+                    "rotation": 0,
+                    "width": 5000.0,
+                    "height": 50.0,
                     "squareSize": 200
                 }
             ],
             "debrisInstances": [
-                {
-                    "positionX": -324.5,
-                    "positionY": -75.0,
-                    "rotation": 0,
-                    "energyCapacity": 10000.0,
-                    "vertex1PositionX": -100.0,
-                    "vertex1PositionY": -100.0,
-                    "vertex2PositionX": 100.0,
-                    "vertex2PositionY": 100.0,
-                    "vertex3PositionX": -100.0,
-                    "vertex3PositionY": 100.0
-                },
-                {
-                    "positionX": 324.5,
-                    "positionY": -75.0,
-                    "rotation": 0,
-                    "energyCapacity": 10000.0,
-                    "vertex1PositionX": 100.0,
-                    "vertex1PositionY": -100.0,
-                    "vertex2PositionX": 100.0,
-                    "vertex2PositionY": 100.0,
-                    "vertex3PositionX": -100.0,
-                    "vertex3PositionY": 100.0
-                }
             ]
         }
     ]

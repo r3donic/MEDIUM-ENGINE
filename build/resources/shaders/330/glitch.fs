@@ -11,8 +11,6 @@ uniform float u_time;
 // Output fragment color
 out vec4 finalColor;
 
-const vec4 color = vec4(0.09, 0.0, 0.0, 0.30);   // Chosen color to overlay
-
 float rand(float n){
   return fract(sin(n + u_time) * 43758.5453) * 2.0 - 1.0;
 }

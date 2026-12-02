@@ -26,7 +26,7 @@ void main()
     //+ 0.4 * (0.5 + 0.25*sin(-u_time+uv.y) + 0.25*sin(-u_time+uv.x));
 
     // Mix colors
-    vec3 mixColor = mix(source.rgb, vec3(color, 0, 0), 0.4);
+    vec3 mixColor = mix(source.rgb, vec3(color, 0, 0), 0.2);
 
     // Calculate final fragment color
     finalColor = vec4(mixColor, source.a);

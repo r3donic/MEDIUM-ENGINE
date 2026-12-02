@@ -16,7 +16,7 @@ void main() {
     vec4 source = texture(texture0, fragTexCoord);
 
 	// Circle transition mask
-	if (pow(fragTexCoord.x, 2) + pow(fragTexCoord.y, 2) > 5 * max(0, 1 - u_time)) {
+	if (pow(fragTexCoord.x, 2) + pow(fragTexCoord.y, 2) > 5 * max(0, 0.5 - u_time)) {
 		gl_FragColor = source;	
 	} else {
 		gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);

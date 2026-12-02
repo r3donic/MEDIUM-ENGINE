@@ -1,7 +1,65 @@
 #include "structures.h"
-#include "box2d/box2d.h"
-#include "box2d/id.h"
-#include <iostream>
+
+static std::string JoinPath(const std::string& base, const std::string& relative) {
+    std::string result = base;
+    if (!result.empty() && result.back() != '/') result.push_back('/');
+    result += relative;
+    return result;
+}
+
+static std::string FindJsonFile(const std::string& filename) {
+    std::vector<std::string> candidates;
+    candidates.push_back(filename);
+
+    const char* appDir = GetApplicationDirectory();
+    if (appDir) {
+        const std::string applicationDir = appDir;
+        candidates.push_back(JoinPath(applicationDir, filename));
+        candidates.push_back(JoinPath(applicationDir, std::string("../") + filename));
+        candidates.push_back(JoinPath(applicationDir, std::string("../../") + filename));
+        candidates.push_back(JoinPath(applicationDir, std::string("../../../") + filename));
+    }
+
+    for (const auto& candidate : candidates) {
+        std::ifstream file(candidate);
+        if (file.is_open()) {
+            return candidate;
+        }
+    }
+
+    return std::string();
+}
+
+static json LoadJsonFile(const std::string& path) {
+    const std::string actualPath = FindJsonFile(path);
+    if (actualPath.empty()) {
+        throw std::runtime_error("Unable to open JSON file: " + path);
+    }
+
+    std::ifstream file(actualPath);
+    glz::basic_istream_buffer buffer(file);
+    json data;
+    const auto ec = glz::read_json(data, buffer);
+    if (ec) {
+        throw std::runtime_error(std::string("JSON parse error: ") + glz::format_error(ec));
+    }
+
+    return data;
+}
+
+static bool JsonGetBool(const json& value) {
+    if (value.is_boolean()) {
+        return value.template get<bool>();
+    }
+    if (value.is_number()) {
+        return value.template get<double>() != 0.0;
+    }
+    if (value.is_string()) {
+        std::string s = value.template get<std::string>();
+        return s == "true" || s == "1";
+    }
+    return false;
+}
 
 float RandomFloatRange(float min, float max) {
     if (min > max) {
@@ -17,7 +75,35 @@ Vector2 Interpolate (Vector2 a, Vector2 b, float t) {
     return Vector2({a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t});
 }
 
-bool CheckInput(InputTypes input,  CharacterTypes characterType) {
+bool CheckInput(InputTypes input, CharacterTypes characterType) {
+    int gamepad = (characterType == CharacterTypes::PLAYER_1) ? 0 : 1;
+
+    if (IsGamepadAvailable(gamepad)) {
+        float leftStickX = GetGamepadAxisMovement(gamepad, GAMEPAD_AXIS_LEFT_X);
+        float leftStickY = GetGamepadAxisMovement(gamepad, GAMEPAD_AXIS_LEFT_Y);
+        float rightStickX = GetGamepadAxisMovement(gamepad, GAMEPAD_AXIS_RIGHT_X);
+        float rightStickY = GetGamepadAxisMovement(gamepad, GAMEPAD_AXIS_RIGHT_Y);
+
+        switch (input) {
+            case InputTypes::RIGHT:
+                return IsGamepadButtonPressed(gamepad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || leftStickX > LEFT_STICK_DEADZONE_X || rightStickX > RIGHT_STICK_DEADZONE_X;
+            case InputTypes::LEFT:
+                return IsGamepadButtonPressed(gamepad, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || leftStickX < -LEFT_STICK_DEADZONE_X || rightStickX < -RIGHT_STICK_DEADZONE_X;
+            case InputTypes::JUMP:
+                return IsGamepadButtonPressed(gamepad, GAMEPAD_BUTTON_RIGHT_FACE_UP);
+            case InputTypes::CHARGE:
+                return IsGamepadButtonDown(gamepad, GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+            case InputTypes::ATTACK:
+                return IsGamepadButtonPressed(gamepad, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+            case InputTypes::SKILL:
+                return IsGamepadButtonDown(gamepad, GAMEPAD_BUTTON_LEFT_TRIGGER_1) || IsGamepadButtonDown(gamepad, GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
+            case InputTypes::SHOOT:
+                return IsGamepadButtonDown(gamepad, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+            default:
+                break;
+        }
+    }
+
     if (characterType == CharacterTypes::PLAYER_1) {
         switch (input) {
             case InputTypes::RIGHT:
@@ -37,7 +123,7 @@ bool CheckInput(InputTypes input,  CharacterTypes characterType) {
             case InputTypes::PAUSE:
                 return IsKeyPressed(KEY_ESCAPE);
             default:
-                return false;
+                break;
         }
     } else if (characterType == CharacterTypes::PLAYER_2) {
         switch (input) {
@@ -56,8 +142,48 @@ bool CheckInput(InputTypes input,  CharacterTypes characterType) {
             case InputTypes::SHOOT:
                 return IsKeyDown(KEY_THREE);
             default:
-                return false;
+                break;
         }
+    }
+
+    return false;
+}
+
+bool CheckMenuInput(MenuInputTypes input) {
+    if (IsGamepadAvailable(0)) {
+        switch (input) {
+            case MenuInputTypes::UP:
+                return IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP);
+            case MenuInputTypes::DOWN:
+                return IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN);
+            case MenuInputTypes::LEFT:
+                return IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT);
+            case MenuInputTypes::RIGHT:
+                return IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
+            case MenuInputTypes::SELECT:
+                return IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+            case MenuInputTypes::BACK:
+                return IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+            default:
+                break;
+        }
+    }
+
+    switch (input) {
+        case MenuInputTypes::UP:
+            return IsKeyPressed(KEY_UP);
+        case MenuInputTypes::DOWN:
+            return IsKeyPressed(KEY_DOWN);
+        case MenuInputTypes::LEFT:
+            return IsKeyPressed(KEY_LEFT);
+        case MenuInputTypes::RIGHT:
+            return IsKeyPressed(KEY_RIGHT);
+        case MenuInputTypes::SELECT:
+            return IsKeyPressed(KEY_ENTER);
+        case MenuInputTypes::BACK:
+            return IsKeyPressed(KEY_ESCAPE);
+        default:
+            break;
     }
 
     return false;
@@ -197,12 +323,12 @@ json FindObjectByName(const json& jsonArray, const std::string& name) {
     // Check if the JSON value is an array
     if (!jsonArray.is_array()) {
         std::cerr << "Error: Provided JSON is not an array." << std::endl;
-        return nullptr; // Or throw an exception
+        return json{nullptr};
     }
 
-    for (const auto& obj : jsonArray) {
+    for (const auto& obj : jsonArray.get_array()) {
         // Check if the object has a "name" key and if its value matches
-        if (obj.contains("name") && obj["name"] == name) {
+        if (obj.contains("name") && obj["name"].as<std::string>() == name) {
             return obj; // Return the found object
         }
     }
@@ -218,71 +344,117 @@ Menu* LoadMenu(std::string name, GameInstance* gameInstance) {
     std::vector<ImageElement> imageElements;
 
     try {
-        std::ifstream f("data.json");
-        json data = json::parse(f);
+        json data = LoadJsonFile("data.json");
         json menuData = FindObjectByName(data["menus"], name);
-
-        Shader menuShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/") + menuData["menuShader"].get<std::string>()).c_str());
-        Shader transitionShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/") + menuData["transitionShader"].get<std::string>()).c_str());
-
-        Texture2D backgroundTexture = LoadTexture((std::string(SPRITE_FOLDER) + menuData["backgroundTexture"].get<std::string>()).c_str());
-
-        // Load Options
-        for (int i = 0; i < menuData["options"].size(); i++) {
-            Vector2 optionPosition = (Vector2){menuData["options"][i]["positionX"].get<float>(), menuData["options"][i]["positionY"].get<float>()};
-            Vector2 hoverImagePosition = (Vector2){menuData["options"][i]["hoverImagePositionX"].get<float>(), menuData["options"][i]["hoverImagePositionY"].get<float>()};
-            Vector2 subTextPosition = (Vector2){menuData["options"][i]["subtextPositionX"].get<float>(), menuData["options"][i]["subtextPositionY"].get<float>()};
-            
-            float optionScale = menuData["options"][i]["scale"].get<float>();
-            float hoverImageScale = menuData["options"][i]["hoverImageScale"].get<float>();
-
-            std::string optionName = menuData["options"][i]["text"].get<std::string>();
-            std::string optionSubtext = menuData["options"][i]["subtext"].get<std::string>();
-            std::string optionScreenToLoad = menuData["options"][i]["screenToLoad"].get<std::string>();
-
-            bool isLevel = menuData["options"][i]["isLevel"].get<bool>();
-            Texture2D optionImage = LoadTexture((std::string(SPRITE_FOLDER) + menuData["options"][i]["image"].get<std::string>()).c_str());
-            Texture2D hoverImage = LoadTexture((std::string(SPRITE_FOLDER) + menuData["options"][i]["hoverImage"].get<std::string>()).c_str());
-
-            bool optionCentered = menuData["options"][i]["centered"].get<bool>();
-            Color optionColor = (Color){(unsigned char)menuData["options"][i]["color"]["r"].get<float>(), (unsigned char)menuData["options"][i]["color"]["g"].get<float>(),
-                (unsigned char)menuData["options"][i]["color"]["b"].get<float>(), (unsigned char)menuData["options"][i]["color"]["a"].get<float>()};
-
-            Color hoverColor = (Color){(unsigned char)menuData["options"][i]["hoverColor"]["r"].get<float>(), 
-                (unsigned char)menuData["options"][i]["hoverColor"]["g"].get<float>(), (unsigned char)menuData["options"][i]["hoverColor"]["b"].get<float>(), 
-                (unsigned char)menuData["options"][i]["hoverColor"]["a"].get<float>()};
-
-            std::string instanceIdKey = menuData["options"][i]["instanceIdKey"].get<std::string>();
-            std::string instanceIdValue = menuData["options"][i]["instanceIdValue"].get<std::string>();
-
-            options.push_back(Option(optionPosition, hoverImagePosition, subTextPosition, optionScale, hoverImageScale, optionName, optionSubtext,  
-                optionImage, hoverImage, optionScreenToLoad, isLevel, optionCentered, optionColor, hoverColor, instanceIdKey, instanceIdValue));
+        if (!menuData.is_object()) {
+            throw std::runtime_error("Menu not found: " + name);
         }
 
-        // Load Text Elements
-        for (int i = 0; i < menuData["textElements"].size(); i++) {
-            std::string textElementText = menuData["textElements"][i]["text"].get<std::string>();
-            Vector2 textPosition = (Vector2){menuData["textElements"][i]["positionX"].get<float>(), menuData["textElements"][i]["positionY"].get<float>()};
-            float textScale = menuData["textElements"][i]["scale"].get<float>();
-            Color textColor = (Color){(unsigned char)menuData["textElements"][i]["color"]["r"].get<float>(), (unsigned char)menuData["textElements"][i]["color"]["g"].get<float>(),
-                (unsigned char)menuData["textElements"][i]["color"]["b"].get<float>(), (unsigned char)menuData["textElements"][i]["color"]["a"].get<float>()};
-            bool textCentered = menuData["textElements"][i]["centered"].get<bool>();
+        std::cerr << "DEBUG LoadMenu: found menuData for '" << name << "'\n";
+        std::cerr << "DEBUG LoadMenu: menuShader type=" << (menuData["menuShader"].is_string() ? "string" : "other") << "\n";
+        std::cerr << "DEBUG LoadMenu: transitionShader type=" << (menuData["transitionShader"].is_string() ? "string" : "other") << "\n";
+        std::cerr << "DEBUG LoadMenu: backgroundTexture type=" << (menuData["backgroundTexture"].is_string() ? "string" : "other") << "\n";
 
-            textElements.push_back(TextElement(textElementText, textPosition, textScale, textColor, textCentered));
+        Shader menuShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/") + menuData["menuShader"].as<std::string>()).c_str());
+        std::cerr << "DEBUG LoadMenu: loaded menuShader" << std::endl;
+        Shader transitionShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/") + menuData["transitionShader"].as<std::string>()).c_str());
+        std::cerr << "DEBUG LoadMenu: loaded transitionShader" << std::endl;
+
+        Texture2D backgroundTexture = LoadTexture((std::string(SPRITE_FOLDER) + menuData["backgroundTexture"].as<std::string>()).c_str());
+        std::cerr << "DEBUG LoadMenu: loaded backgroundTexture" << std::endl;
+
+        if (menuData.contains("options") && menuData["options"].is_array()) {
+            std::cerr << "DEBUG LoadMenu: options count=" << menuData["options"].get_array().size() << "\n";
+            int optionIndex = 0;
+            for (const auto& optionData : menuData["options"].get_array()) {
+                std::cerr << "DEBUG LoadMenu: option " << optionIndex << " type=" << (optionData.is_object() ? "object" : "other") << "\n";
+                try {
+                    Vector2 optionPosition = (Vector2){optionData["positionX"].as<float>(), optionData["positionY"].as<float>()};
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " position ok\n";
+                    Vector2 hoverImagePosition = (Vector2){optionData["hoverImagePositionX"].as<float>(), optionData["hoverImagePositionY"].as<float>()};
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " hover position ok\n";
+                    Vector2 subTextPosition = (Vector2){optionData["subtextPositionX"].as<float>(), optionData["subtextPositionY"].as<float>()};
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " subtext position ok\n";
+                    
+                    float optionScale = optionData["scale"].as<float>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " scale ok\n";
+                    float hoverImageScale = optionData["hoverImageScale"].as<float>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " hover scale ok\n";
+
+                    std::string optionName = optionData["text"].as<std::string>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " text ok\n";
+                    std::string optionId = optionData["id"].as<std::string>();
+                    std::string optionUp = optionData["up"].as<std::string>();
+                    std::string optionDown = optionData["down"].as<std::string>();
+                    std::string optionLeft = optionData["left"].as<std::string>();
+                    std::string optionRight = optionData["right"].as<std::string>();
+                    std::string optionSubtext = optionData["subtext"].as<std::string>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " subtext ok\n";
+                    std::string optionScreenToLoad = optionData["screenToLoad"].as<std::string>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " screenToLoad ok\n";
+
+                    bool isLevel = JsonGetBool(optionData["isLevel"]);
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " isLevel ok=" << isLevel << "\n";
+                    std::string optionImagePath = std::string(SPRITE_FOLDER) + optionData["image"].as<std::string>();
+                    std::string hoverImagePath = std::string(SPRITE_FOLDER) + optionData["hoverImage"].as<std::string>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " image paths ok\n";
+                    Texture2D optionImage = LoadTexture(optionImagePath.c_str());
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " optionImage loaded\n";
+                    Texture2D hoverImage = LoadTexture(hoverImagePath.c_str());
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " hoverImage loaded\n";
+
+                    bool optionCentered = JsonGetBool(optionData["centered"]);
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " centered ok=" << optionCentered << "\n";
+                    Color optionColor = (Color){(unsigned char)optionData["color"]["r"].as<float>(), (unsigned char)optionData["color"]["g"].as<float>(),
+                        (unsigned char)optionData["color"]["b"].as<float>(), (unsigned char)optionData["color"]["a"].as<float>()};
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " color ok\n";
+                    Color hoverColor = (Color){(unsigned char)optionData["hoverColor"]["r"].as<float>(), 
+                        (unsigned char)optionData["hoverColor"]["g"].as<float>(), (unsigned char)optionData["hoverColor"]["b"].as<float>(), 
+                        (unsigned char)optionData["hoverColor"]["a"].as<float>()};
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " hoverColor ok\n";
+
+                    std::string instanceIdKey = optionData["instanceIdKey"].as<std::string>();
+                    std::string instanceIdValue = optionData["instanceIdValue"].as<std::string>();
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " instance ids ok\n";
+
+                    options.push_back(Option(optionPosition, hoverImagePosition, subTextPosition, optionScale, hoverImageScale, optionName, optionSubtext,
+                        optionImage, hoverImage, optionScreenToLoad, isLevel, optionCentered, optionColor, hoverColor,
+                        optionId, optionUp, optionDown, optionLeft, optionRight, instanceIdKey, instanceIdValue));
+                } catch (const std::exception& e) {
+                    std::cerr << "DEBUG LoadMenu: option " << optionIndex << " failed: " << e.what() << "\n";
+                    throw;
+                }
+                optionIndex++;
+            }
+        } else {
+            std::cerr << "DEBUG LoadMenu: no options array present\n";
         }
 
-        // Load Image Elements
-        for (int i = 0; i < menuData["imageElements"].size(); i++) {
-            Texture2D imageElementTexture = LoadTexture((std::string(SPRITE_FOLDER) + menuData["imageElements"][i]["texture"].get<std::string>()).c_str());
-            Vector2 imagePosition = (Vector2){menuData["imageElements"][i]["positionX"].get<float>(), menuData["imageElements"][i]["positionY"].get<float>()};
-            float imageScale = menuData["imageElements"][i]["scale"].get<float>();
-            bool imageCentered = menuData["imageElements"][i]["centered"].get<bool>();
-
-            imageElements.push_back(ImageElement(imageElementTexture, imagePosition, imageScale, imageCentered));
+        if (menuData.contains("textElements") && menuData["textElements"].is_array()) {
+            for (const auto& textData : menuData["textElements"].get_array()) {
+                std::string textElementText = textData["text"].as<std::string>();
+                Vector2 textPosition = (Vector2){textData["positionX"].as<float>(), textData["positionY"].as<float>()};
+                float textScale = textData["scale"].as<float>();
+                Color textColor = (Color){(unsigned char)textData["color"]["r"].as<float>(), (unsigned char)textData["color"]["g"].as<float>(),
+                    (unsigned char)textData["color"]["b"].as<float>(), (unsigned char)textData["color"]["a"].as<float>()};
+                bool textCentered = JsonGetBool(textData["centered"]);
+                textElements.emplace_back(textElementText, textPosition, textScale, textColor, textCentered);
+            }
         }
 
-        //Load Music
-        Music menuMusic = LoadMusicStream((std::string(AUDIO_FOLDER) + menuData["music"].get<std::string>()).c_str());
+        if (menuData.contains("imageElements") && menuData["imageElements"].is_array()) {
+            for (const auto& imageData : menuData["imageElements"].get_array()) {
+                std::string imagePath = std::string(SPRITE_FOLDER) + imageData["texture"].as<std::string>();
+                Texture2D texture = LoadTexture(imagePath.c_str());
+                Vector2 imagePosition = (Vector2){imageData["positionX"].as<float>(), imageData["positionY"].as<float>()};
+                float imageScale = imageData["scale"].as<float>();
+                bool imageCentered = JsonGetBool(imageData["centered"]);
+                imageElements.emplace_back(texture, imagePosition, imageScale, imageCentered);
+            }
+        }
+
+        std::cerr << "DEBUG LoadMenu: loading music '" << menuData["music"].as<std::string>() << "'\n";
+        Music menuMusic = LoadMusicStream((std::string(AUDIO_FOLDER) + menuData["music"].as<std::string>()).c_str());
 
         Menu* menu = new Menu(gameInstance, options, textElements, imageElements, menuShader, transitionShader, backgroundTexture, menuMusic);
         menu->EnterMenu();
@@ -291,7 +463,6 @@ Menu* LoadMenu(std::string name, GameInstance* gameInstance) {
 
     } catch (const std::exception& e) {
         std::cerr << "Error when loading menu: " << e.what() << std::endl;
-        
         CloseWindow();
         std::exit(EXIT_FAILURE);
     }
@@ -301,41 +472,42 @@ Emitter LoadParticleEmitter(std::string name) {
     
     // Attempt to parse the emitter from JSON
     try {
-        std::ifstream f("data.json");
-        json data = json::parse(f);
+        json data = LoadJsonFile("data.json");
         json particleData = FindObjectByName(data["particles"], name);
 
         std::string shaderFilePath = std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/");
 
-        Shader shader = LoadShader(0, (shaderFilePath + particleData["shader"].get<std::string>()).c_str());
-        Texture2D texture = LoadTexture((std::string(SPRITE_FOLDER) + particleData["texture"].get<std::string>()).c_str());
+        Shader shader = LoadShader(0, (shaderFilePath + particleData["shader"].as<std::string>()).c_str());
+        Texture2D texture = LoadTexture((std::string(SPRITE_FOLDER) + particleData["texture"].as<std::string>()).c_str());
 
-        Vector2 velocityMax = (Vector2){particleData["velocityXMax"].get<float>(), particleData["velocityYMax"].get<float>()};
-        Vector2 velocityMin = (Vector2){particleData["velocityXMin"].get<float>(), particleData["velocityYMin"].get<float>()};
+        Vector2 velocityMax = (Vector2){particleData["velocityXMax"].as<float>(), particleData["velocityYMax"].as<float>()};
+        Vector2 velocityMin = (Vector2){particleData["velocityXMin"].as<float>(), particleData["velocityYMin"].as<float>()};
 
-        Vector2 acceleration = (Vector2){particleData["accelerationX"].get<float>(), particleData["accelerationY"].get<float>()};
+        Vector2 acceleration = (Vector2){particleData["accelerationX"].as<float>(), particleData["accelerationY"].as<float>()};
 
-        float lifetimeMin = particleData["lifetimeMin"].get<float>();
-        float lifetimeMax = particleData["lifetimeMax"].get<float>();
+        float lifetimeMin = particleData["lifetimeMin"].as<float>();
+        float lifetimeMax = particleData["lifetimeMax"].as<float>();
 
-        float rotationMin = particleData["rotationMin"].get<float>();
-        float rotationMax = particleData["rotationMax"].get<float>();
+        float emissionTotalTime = particleData["emissionTotalTime"].as<float>();
 
-        int numParticles = particleData["numParticles"].get<int>();
+        float rotationMin = particleData["rotationMin"].as<float>();
+        float rotationMax = particleData["rotationMax"].as<float>();
 
-        float scaleMin = particleData["scaleMin"].get<float>();
-        float scaleMax = particleData["scaleMax"].get<float>();
+        int numParticles = particleData["numParticles"].as<int>();
+
+        float scaleMin = particleData["scaleMin"].as<float>();
+        float scaleMax = particleData["scaleMax"].as<float>();
 
         json colorBound1Data = particleData["colorBound1"];
-        Color colorBound1 = (Color){colorBound1Data["r"].get<unsigned char>(), colorBound1Data["g"].get<unsigned char>(),
-             colorBound1Data["b"].get<unsigned char>(), colorBound1Data["a"].get<unsigned char>()};
+        Color colorBound1 = (Color){colorBound1Data["r"].as<unsigned char>(), colorBound1Data["g"].as<unsigned char>(),
+             colorBound1Data["b"].as<unsigned char>(), colorBound1Data["a"].as<unsigned char>()};
 
         json colorBound2Data = particleData["colorBound2"];
-        Color colorBound2 = (Color){colorBound2Data["r"].get<unsigned char>(), colorBound2Data["g"].get<unsigned char>(),
-             colorBound2Data["b"].get<unsigned char>(), colorBound2Data["a"].get<unsigned char>()};
+        Color colorBound2 = (Color){colorBound2Data["r"].as<unsigned char>(), colorBound2Data["g"].as<unsigned char>(),
+             colorBound2Data["b"].as<unsigned char>(), colorBound2Data["a"].as<unsigned char>()};
         
         Emitter emitter = Emitter(shader, texture, velocityMin, velocityMax, acceleration, scaleMin,
-             scaleMax, lifetimeMin, lifetimeMax, rotationMin, rotationMax, numParticles, colorBound1, colorBound2);
+             scaleMax, lifetimeMin, lifetimeMax, emissionTotalTime, rotationMin, rotationMax, numParticles, colorBound1, colorBound2);
 
         return emitter;
 
@@ -350,25 +522,24 @@ Emitter LoadParticleEmitter(std::string name) {
 
 Character* LoadCharacter(b2WorldId world, std::string characterName, Vector2 initialPosition, CharacterTypes characterType) {
     try {
-        std::ifstream f("data.json");
-        json data = json::parse(f);
+        json data = LoadJsonFile("data.json");
         json characterData = FindObjectByName(data["characters"], characterName);
 
         // Load Melee Weapon
-        json meleeWeaponData = FindObjectByName(data["meleeWeapons"], characterData["meleeWeapon"]);
+        json meleeWeaponData = FindObjectByName(data["meleeWeapons"], characterData["meleeWeapon"].as<std::string>());
 
-        Vector2 meleeHitBox = (Vector2){meleeWeaponData["hitBoxWidth"].get<float>(), meleeWeaponData["hitBoxHeight"].get<float>()};
-        float meleeDamage = meleeWeaponData["damage"].get<float>();
-        float meleeMediumAffinity = meleeWeaponData["mediumAffinity"].get<float>();
-        float meleeEnergy = meleeWeaponData["energy"].get<float>();
-        float meleeKnockback = meleeWeaponData["knockback"].get<float>();
-        float meleeWindupTime = meleeWeaponData["windupTime"].get<float>();
-        float meleeActiveTime = meleeWeaponData["activeTime"].get<float>();
-        float meleeRecoveryTime = meleeWeaponData["recoveryTime"].get<float>();
-        float meleeStunTime = meleeWeaponData["stunTime"].get<float>();
-        float meleeSlowdownFactor = meleeWeaponData["slowdownFactor"].get<float>();
+        Vector2 meleeHitBox = (Vector2){meleeWeaponData["hitBoxWidth"].as<float>(), meleeWeaponData["hitBoxHeight"].as<float>()};
+        float meleeDamage = meleeWeaponData["damage"].as<float>();
+        float meleeMediumAffinity = meleeWeaponData["mediumAffinity"].as<float>();
+        float meleeEnergy = meleeWeaponData["energy"].as<float>();
+        float meleeKnockback = meleeWeaponData["knockback"].as<float>();
+        float meleeWindupTime = meleeWeaponData["windupTime"].as<float>();
+        float meleeActiveTime = meleeWeaponData["activeTime"].as<float>();
+        float meleeRecoveryTime = meleeWeaponData["recoveryTime"].as<float>();
+        float meleeStunTime = meleeWeaponData["stunTime"].as<float>();
+        float meleeSlowdownFactor = meleeWeaponData["slowdownFactor"].as<float>();
 
-        Sound meleeSound = LoadSound((std::string(AUDIO_FOLDER) + meleeWeaponData["sound"].get<std::string>()).c_str());
+        Sound meleeSound = LoadSound((std::string(AUDIO_FOLDER) + meleeWeaponData["sound"].as<std::string>()).c_str());
 
         std::cout << "Character: Loaded Melee Weapon" << std::endl;
 
@@ -376,24 +547,24 @@ Character* LoadCharacter(b2WorldId world, std::string characterName, Vector2 ini
              meleeActiveTime, meleeRecoveryTime, meleeStunTime, meleeSlowdownFactor, meleeSound);
 
         // Load Gun
-        json gunData = FindObjectByName(data["guns"], characterData["gun"]);
+        json gunData = FindObjectByName(data["guns"], characterData["gun"].as<std::string>());
 
-        float fireTime = gunData["fireTime"].get<float>();
-        float ammo = gunData["ammo"].get<int>();
-        float gunDamage = gunData["damage"].get<float>();
-        float gunMediumAffinity = gunData["mediumAffinity"].get<float>();
-        float reloadTime = gunData["reloadTime"].get<float>();
-        float range = gunData["range"].get<float>();
-        float gunEnergy = gunData["energy"].get<float>();
-        float gunKnockback = gunData["knockback"].get<float>();
-        float gunStunTime = gunData["stunTime"].get<float>();
-        float gunSlowdownFactor = gunData["slowdownFactor"].get<float>();
+        float fireTime = gunData["fireTime"].as<float>();
+        float ammo = gunData["ammo"].as<int>();
+        float gunDamage = gunData["damage"].as<float>();
+        float gunMediumAffinity = gunData["mediumAffinity"].as<float>();
+        float reloadTime = gunData["reloadTime"].as<float>();
+        float range = gunData["range"].as<float>();
+        float gunEnergy = gunData["energy"].as<float>();
+        float gunKnockback = gunData["knockback"].as<float>();
+        float gunStunTime = gunData["stunTime"].as<float>();
+        float gunSlowdownFactor = gunData["slowdownFactor"].as<float>();
 
-        Emitter muzzleFlash = LoadParticleEmitter(gunData["muzzleFlash"]);
-        Vector2 muzzleFlashPosition = (Vector2){gunData["muzzleFlashPositionX"].get<float>(), gunData["muzzleFlashPositionY"].get<float>()};
+        Emitter muzzleFlash = LoadParticleEmitter(gunData["muzzleFlash"].as<std::string>());
+        Vector2 muzzleFlashPosition = (Vector2){gunData["muzzleFlashPositionX"].as<float>(), gunData["muzzleFlashPositionY"].as<float>()};
 
-        Sound fireSound = LoadSound((std::string(AUDIO_FOLDER) + gunData["fireSound"].get<std::string>()).c_str());
-        Sound reloadSound = LoadSound((std::string(AUDIO_FOLDER) + gunData["reloadSound"].get<std::string>()).c_str());
+        Sound fireSound = LoadSound((std::string(AUDIO_FOLDER) + gunData["fireSound"].as<std::string>()).c_str());
+        Sound reloadSound = LoadSound((std::string(AUDIO_FOLDER) + gunData["reloadSound"].as<std::string>()).c_str());
 
         std::cout << "Character: Loaded Gun" << std::endl;
 
@@ -401,52 +572,52 @@ Character* LoadCharacter(b2WorldId world, std::string characterName, Vector2 ini
              range, gunEnergy, gunKnockback, gunStunTime, gunSlowdownFactor, muzzleFlash, muzzleFlashPosition, fireSound, reloadSound);
 
         // Load SpriteSettings
-        json spriteSettingsData = FindObjectByName(data["spriteSettings"], characterData["spriteSettings"]);
+        json spriteSettingsData = FindObjectByName(data["spriteSettings"], characterData["spriteSettings"].as<std::string>());
         json frameCountsData = spriteSettingsData["frameCounts"];
         json frameRatesData = spriteSettingsData["frameRates"];
         json shaderData = spriteSettingsData["shaders"];
 
         std::unordered_map< AnimationStates, int> frameCounts;
 
-        frameCounts[AnimationStates::IDLE] = frameCountsData["idle"].get<int>();
-        frameCounts[AnimationStates::JUMP] = frameCountsData["jump"].get<int>();
-        frameCounts[AnimationStates::RUN] = frameCountsData["run"].get<int>();
-        frameCounts[AnimationStates::WINDUP] = frameCountsData["windup"].get<int>();
-        frameCounts[AnimationStates::ACTIVE] = frameCountsData["active"].get<int>();
-        frameCounts[AnimationStates::RECOVERY] = frameCountsData["recovery"].get<int>();
-        frameCounts[AnimationStates::GUN] = frameCountsData["gun"].get<int>();
-        frameCounts[AnimationStates::STUN] = frameCountsData["stun"].get<int>();
-        frameCounts[AnimationStates::CHARGE] = frameCountsData["charge"].get<int>();
+        frameCounts[AnimationStates::IDLE] = frameCountsData["idle"].as<int>();
+        frameCounts[AnimationStates::JUMP] = frameCountsData["jump"].as<int>();
+        frameCounts[AnimationStates::RUN] = frameCountsData["run"].as<int>();
+        frameCounts[AnimationStates::WINDUP] = frameCountsData["windup"].as<int>();
+        frameCounts[AnimationStates::ACTIVE] = frameCountsData["active"].as<int>();
+        frameCounts[AnimationStates::RECOVERY] = frameCountsData["recovery"].as<int>();
+        frameCounts[AnimationStates::GUN] = frameCountsData["gun"].as<int>();
+        frameCounts[AnimationStates::STUN] = frameCountsData["stun"].as<int>();
+        frameCounts[AnimationStates::CHARGE] = frameCountsData["charge"].as<int>();
 
         std::unordered_map< AnimationStates, float> frameRates;
 
-        frameRates[AnimationStates::IDLE] = frameRatesData["idle"].get<float>();
-        frameRates[AnimationStates::JUMP] = frameRatesData["jump"].get<float>();
-        frameRates[AnimationStates::RUN] = frameRatesData["run"].get<float>();
-        frameRates[AnimationStates::WINDUP] = frameRatesData["windup"].get<float>();
-        frameRates[AnimationStates::ACTIVE] = frameRatesData["active"].get<float>();
-        frameRates[AnimationStates::RECOVERY] = frameRatesData["recovery"].get<float>();
-        frameRates[AnimationStates::GUN] = frameRatesData["gun"].get<float>();
-        frameRates[AnimationStates::STUN] = frameRatesData["stun"].get<float>();
-        frameRates[AnimationStates::CHARGE] = frameRatesData["charge"].get<float>();
+        frameRates[AnimationStates::IDLE] = frameRatesData["idle"].as<float>();
+        frameRates[AnimationStates::JUMP] = frameRatesData["jump"].as<float>();
+        frameRates[AnimationStates::RUN] = frameRatesData["run"].as<float>();
+        frameRates[AnimationStates::WINDUP] = frameRatesData["windup"].as<float>();
+        frameRates[AnimationStates::ACTIVE] = frameRatesData["active"].as<float>();
+        frameRates[AnimationStates::RECOVERY] = frameRatesData["recovery"].as<float>();
+        frameRates[AnimationStates::GUN] = frameRatesData["gun"].as<float>();
+        frameRates[AnimationStates::STUN] = frameRatesData["stun"].as<float>();
+        frameRates[AnimationStates::CHARGE] = frameRatesData["charge"].as<float>();
 
         std::unordered_map< AnimationStates, Shader> shaders;
 
         std::string shaderFilePath = std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/");
 
-        shaders[AnimationStates::IDLE] = LoadShader(0, (shaderFilePath + shaderData["idle"].get<std::string>()).c_str());
-        shaders[AnimationStates::JUMP] = LoadShader(0, (shaderFilePath + shaderData["jump"].get<std::string>()).c_str());
-        shaders[AnimationStates::RUN] = LoadShader(0, (shaderFilePath + shaderData["run"].get<std::string>()).c_str());
-        shaders[AnimationStates::WINDUP] = LoadShader(0, (shaderFilePath + shaderData["windup"].get<std::string>()).c_str());
-        shaders[AnimationStates::ACTIVE] = LoadShader(0, (shaderFilePath + shaderData["active"].get<std::string>()).c_str());
-        shaders[AnimationStates::RECOVERY] = LoadShader(0, (shaderFilePath + shaderData["recovery"].get<std::string>()).c_str());
-        shaders[AnimationStates::GUN] = LoadShader(0, (shaderFilePath + shaderData["gun"].get<std::string>()).c_str());
-        shaders[AnimationStates::STUN] = LoadShader(0, (shaderFilePath + shaderData["stun"].get<std::string>()).c_str());
-        shaders[AnimationStates::CHARGE] = LoadShader(0, (shaderFilePath + shaderData["charge"].get<std::string>()).c_str());
+        shaders[AnimationStates::IDLE] = LoadShader(0, (shaderFilePath + shaderData["idle"].as<std::string>()).c_str());
+        shaders[AnimationStates::JUMP] = LoadShader(0, (shaderFilePath + shaderData["jump"].as<std::string>()).c_str());
+        shaders[AnimationStates::RUN] = LoadShader(0, (shaderFilePath + shaderData["run"].as<std::string>()).c_str());
+        shaders[AnimationStates::WINDUP] = LoadShader(0, (shaderFilePath + shaderData["windup"].as<std::string>()).c_str());
+        shaders[AnimationStates::ACTIVE] = LoadShader(0, (shaderFilePath + shaderData["active"].as<std::string>()).c_str());
+        shaders[AnimationStates::RECOVERY] = LoadShader(0, (shaderFilePath + shaderData["recovery"].as<std::string>()).c_str());
+        shaders[AnimationStates::GUN] = LoadShader(0, (shaderFilePath + shaderData["gun"].as<std::string>()).c_str());
+        shaders[AnimationStates::STUN] = LoadShader(0, (shaderFilePath + shaderData["stun"].as<std::string>()).c_str());
+        shaders[AnimationStates::CHARGE] = LoadShader(0, (shaderFilePath + shaderData["charge"].as<std::string>()).c_str());
 
-        Vector2 spriteOffset = (Vector2){spriteSettingsData["spriteOffsetX"].get<float>(), spriteSettingsData["spriteOffsetY"].get<float>()};
-        std::string folderName = spriteSettingsData["name"].get<std::string>();
-        float spriteScale = spriteSettingsData["spriteScale"].get<float>();
+        Vector2 spriteOffset = (Vector2){spriteSettingsData["spriteOffsetX"].as<float>(), spriteSettingsData["spriteOffsetY"].as<float>()};
+        std::string folderName = spriteSettingsData["name"].as<std::string>();
+        float spriteScale = spriteSettingsData["spriteScale"].as<float>();
 
         SpriteSettings spriteSettings(spriteOffset, folderName, spriteScale, frameCounts, frameRates, shaders);
 
@@ -455,34 +626,35 @@ Character* LoadCharacter(b2WorldId world, std::string characterName, Vector2 ini
         // Load Skills
         std::vector<Skill> skills;
         
-        for (const auto& skillPointer : characterData["skills"]) {
+        for (const auto& skillPointer : characterData["skills"].get_array()) {
             if (skillPointer.is_string()) {
-                json skillData = FindObjectByName(data["skills"], skillPointer.get<std::string>());
+                json skillData = FindObjectByName(data["skills"], skillPointer.as<std::string>());
 
-                Vector2 force = (Vector2){skillData["forceX"].get<float>(), skillData["forceY"].get<float>()};
+                std::string skillName = skillData["name"].as<std::string>();
+                Vector2 force = (Vector2){skillData["forceX"].as<float>(), skillData["forceY"].as<float>()};
 
-                Vector2 upHitBox = (Vector2){skillData["upHitBoxWidth"].get<float>(), skillData["upHitBoxHeight"].get<float>()};
-                Vector2 downHitBox = (Vector2){skillData["downHitBoxWidth"].get<float>(), skillData["downHitBoxHeight"].get<float>()};
-                Vector2 forwardHitBox = (Vector2){skillData["forwardHitBoxWidth"].get<float>(), skillData["forwardHitBoxHeight"].get<float>()};
-                Vector2 backwardHitBox = (Vector2){skillData["backwardHitBoxWidth"].get<float>(), skillData["backwardHitBoxHeight"].get<float>()};
+                Vector2 upHitBox = (Vector2){skillData["upHitBoxWidth"].as<float>(), skillData["upHitBoxHeight"].as<float>()};
+                Vector2 downHitBox = (Vector2){skillData["downHitBoxWidth"].as<float>(), skillData["downHitBoxHeight"].as<float>()};
+                Vector2 forwardHitBox = (Vector2){skillData["forwardHitBoxWidth"].as<float>(), skillData["forwardHitBoxHeight"].as<float>()};
+                Vector2 backwardHitBox = (Vector2){skillData["backwardHitBoxWidth"].as<float>(), skillData["backwardHitBoxHeight"].as<float>()};
 
-                float skillEnergy = skillData["energy"].get<float>();
-                float skillDamage = skillData["damage"].get<float>();
-                float mediumCost = skillData["mediumCost"].get<float>();
-                float skillKnockback = skillData["knockback"].get<float>();
-                float skillWindupTime = skillData["windupTime"].get<float>();
-                float skillActiveTime = skillData["activeTime"].get<float>();
-                float skillRecoveryTime = skillData["recoveryTime"].get<float>();
-                float skillStunTime = skillData["stunTime"].get<float>();
-                float skillSlowdownFactor = skillData["slowdownFactor"].get<float>();
-                AnimationStates animationState = ( AnimationStates)skillData["animationState"].get<int>();
-                InputTypes input = ( InputTypes)skillData["input"].get<int>();
+                float skillEnergy = skillData["energy"].as<float>();
+                float skillDamage = skillData["damage"].as<float>();
+                float mediumCost = skillData["mediumCost"].as<float>();
+                float skillKnockback = skillData["knockback"].as<float>();
+                float skillWindupTime = skillData["windupTime"].as<float>();
+                float skillActiveTime = skillData["activeTime"].as<float>();
+                float skillRecoveryTime = skillData["recoveryTime"].as<float>();
+                float skillStunTime = skillData["stunTime"].as<float>();
+                float skillSlowdownFactor = skillData["slowdownFactor"].as<float>();
+                AnimationStates animationState = ( AnimationStates)skillData["animationState"].as<int>();
+                InputTypes input = ( InputTypes)skillData["input"].as<int>();
 
-                Emitter particles = LoadParticleEmitter(skillData["particle"].get<std::string>());
+                Emitter particles = LoadParticleEmitter(skillData["particle"].as<std::string>());
 
-                Sound skillSound = LoadSound((std::string(AUDIO_FOLDER) + skillData["sound"].get<std::string>()).c_str());
+                Sound skillSound = LoadSound((std::string(AUDIO_FOLDER) + skillData["sound"].as<std::string>()).c_str());
 
-                skills.push_back(Skill(force, upHitBox, downHitBox, forwardHitBox, backwardHitBox, skillEnergy, skillDamage, 
+                skills.push_back(Skill(skillName, force, upHitBox, downHitBox, forwardHitBox, backwardHitBox, skillEnergy, skillDamage, 
                     mediumCost, skillKnockback, skillWindupTime, skillActiveTime, skillRecoveryTime, skillStunTime, skillSlowdownFactor, animationState, input, particles, skillSound));
             }
         }
@@ -490,22 +662,22 @@ Character* LoadCharacter(b2WorldId world, std::string characterName, Vector2 ini
         std::cout << "Character: Loaded Skills" << std::endl;
 
         // Load Character
-        Vector2 size = (Vector2){characterData["width"], characterData["height"]};
-        Vector2 hurtBoxSize = (Vector2){characterData["hurtBoxWidth"], characterData["hurtBoxHeight"]};
-        float moveSpeed = characterData["moveSpeed"].get<float>();
-        float jumpForce = characterData["jumpForce"].get<float>();
-        float health = characterData["health"].get<float>();
-        float medium = characterData["medium"].get<float>();
-        float mediumChargeRate = characterData["mediumChargeRate"].get<float>();
+        Vector2 size = (Vector2){characterData["width"].as<float>(), characterData["height"].as<float>()};
+        Vector2 hurtBoxSize = (Vector2){characterData["hurtBoxWidth"].as<float>(), characterData["hurtBoxHeight"].as<float>()};
+        float moveSpeed = characterData["moveSpeed"].as<float>();
+        float jumpForce = characterData["jumpForce"].as<float>();
+        float health = characterData["health"].as<float>();
+        float medium = characterData["medium"].as<float>();
+        float mediumChargeRate = characterData["mediumChargeRate"].as<float>();
 
         std::cout << "Character: Loaded Stats" << std::endl;
 
         // Load Sounds
         std::unordered_map< CharacterSounds, Sound> sounds;
-        sounds[CharacterSounds::HURT] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["hurt"].get<std::string>()).c_str());
-        sounds[CharacterSounds::JUMP] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["jump"].get<std::string>()).c_str());
-        sounds[CharacterSounds::RUN] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["run"].get<std::string>()).c_str());
-        sounds[CharacterSounds::CHARGE] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["charge"].get<std::string>()).c_str());
+        sounds[CharacterSounds::HURT] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["hurt"].as<std::string>()).c_str());
+        sounds[CharacterSounds::JUMP] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["jump"].as<std::string>()).c_str());
+        sounds[CharacterSounds::RUN] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["run"].as<std::string>()).c_str());
+        sounds[CharacterSounds::CHARGE] = LoadSound((std::string("resources/sounds/") + characterData["sounds"]["charge"].as<std::string>()).c_str());
         
         std::cout << "Character: Loaded Sounds" << std::endl;
 
@@ -516,7 +688,7 @@ Character* LoadCharacter(b2WorldId world, std::string characterName, Vector2 ini
 
         return character;
 
-    } catch (json::exception& e) {
+    } catch (const std::exception& e) {
         std::cerr << "JSON parsing error when loading character: " << e.what() << std::endl;
 
     } catch (...) {
@@ -537,53 +709,60 @@ Level* LoadLevel(std::string name, GameInstance* gameInstance, std::vector<std::
     std::vector<DestructibleBody*> destructibleBodies;
     std::vector<FreeDebris*> debrisInstances;
 
+    std::vector<Vector2> navigationNodes;
+
     std::vector<SpriteElement> backgroundElements;
     std::vector<SpriteElement> foregroundElements;
 
     Shader identityShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/identity.fs")).c_str());
 
     try {
-        std::ifstream f("data.json");
-        json data = json::parse(f);
+        std::cout << "Level: Loading Metadata" << std::endl;
+        json data = LoadJsonFile("data.json");
         json levelData = FindObjectByName(data["levels"], name);
 
-        std::string title = levelData["title"].get<std::string>();
-        std::string subtitle = levelData["subtitle"].get<std::string>();
+        std::string title = levelData["title"].as<std::string>();
+        std::string subtitle = levelData["subtitle"].as<std::string>();
 
-        std::cout << "Level: Loaded Metadata" << std::endl;
+        std::cout << "Level: Loading Characters" << std::endl;
 
         for (int i = 0; i < characterLoadIds.size(); i++) {
             if (i == 0) {
-                characters.push_back(LoadCharacter(worldId, characterLoadIds[i], Vector2{levelData["player1PositionX"].get<float>(),
-                     levelData["player1PositionY"].get<float>()}, CharacterTypes::PLAYER_1));
+                characters.push_back(LoadCharacter(worldId, characterLoadIds[i], Vector2{levelData["player1PositionX"].as<float>(),
+                     levelData["player1PositionY"].as<float>()}, CharacterTypes::PLAYER_1));
             } else {
-                characters.push_back(LoadCharacter(worldId, characterLoadIds[i], Vector2{levelData["player2PositionX"].get<float>(),
-                     levelData["player2PositionY"].get<float>()}, CharacterTypes::PLAYER_2));
+                if (gameInstance->GetLoadId("player_2_type") == "player") {
+                    characters.push_back(LoadCharacter(worldId, characterLoadIds[i], Vector2{levelData["player2PositionX"].as<float>(),
+                        levelData["player2PositionY"].as<float>()}, CharacterTypes::PLAYER_2));
+                } else {
+                    characters.push_back(LoadCharacter(worldId, characterLoadIds[i], Vector2{levelData["player2PositionX"].as<float>(),
+                        levelData["player2PositionY"].as<float>()}, CharacterTypes::CPU));
+                }
             }
         }
-        
-        std::cout << "Level: Loaded Characters" << std::endl;
 
-        for (const auto& destructibleBodyData : levelData["destructibleBodies"]) {
-                Vector2 position = {destructibleBodyData["positionX"].get<float>(), destructibleBodyData["positionY"].get<float>()};
-                float rotation = destructibleBodyData["rotation"].get<float>();
-                float width = destructibleBodyData["width"].get<float>();
-                float height = destructibleBodyData["height"].get<float>();
-                int squareSize = destructibleBodyData["squareSize"].get<int>();
-                bool dynamic = destructibleBodyData["dynamic"].get<bool>();
+        std::cout << "Level: Loading Destructible Bodies" << std::endl;
+
+        for (const auto& destructibleBodyData : levelData["destructibleBodies"].get_array()) {
+                Vector2 position = {destructibleBodyData["positionX"].as<float>(), destructibleBodyData["positionY"].as<float>()};
+                float rotation = destructibleBodyData["rotation"].as<float>();
+                float width = destructibleBodyData["width"].as<float>();
+                float height = destructibleBodyData["height"].as<float>();
+                int squareSize = destructibleBodyData["squareSize"].as<int>();
+                bool dynamic = JsonGetBool(destructibleBodyData["dynamic"]);
 
                  // Load Material
-                json materialData = FindObjectByName(data["materials"], destructibleBodyData["material"]);
+                json materialData = FindObjectByName(data["materials"], destructibleBodyData["material"].as<std::string>());
 
-                Texture2D texture = LoadTexture((SPRITE_FOLDER + materialData["texture"].get<std::string>()).c_str());
-                Texture2D debrisTexture = LoadTexture((SPRITE_FOLDER + materialData["debrisTexture"].get<std::string>()).c_str());
-                int textureNumShapes = materialData["textureNumSquares"].get<int>();
-                int debrisTextureNumShapes = materialData["debrisTextureNumSquares"].get<int>();
-                float density = materialData["density"].get<float>();
-                float energyCapacity = materialData["energyCapacity"].get<float>();
-                float debrisEnergyCapacity = materialData["debrisEnergyCapacity"].get<float>();
-                Emitter emitter = LoadParticleEmitter(materialData["particle"].get<std::string>());
-                Sound sound = LoadSound((AUDIO_FOLDER + materialData["sound"].get<std::string>()).c_str());
+                Texture2D texture = LoadTexture((SPRITE_FOLDER + materialData["texture"].as<std::string>()).c_str());
+                Texture2D debrisTexture = LoadTexture((SPRITE_FOLDER + materialData["debrisTexture"].as<std::string>()).c_str());
+                int textureNumShapes = materialData["textureNumSquares"].as<int>();
+                int debrisTextureNumShapes = materialData["debrisTextureNumSquares"].as<int>();
+                float density = materialData["density"].as<float>();
+                float energyCapacity = materialData["energyCapacity"].as<float>();
+                float debrisEnergyCapacity = materialData["debrisEnergyCapacity"].as<float>();
+                Emitter emitter = LoadParticleEmitter(materialData["particle"].as<std::string>());
+                Sound sound = LoadSound((AUDIO_FOLDER + materialData["sound"].as<std::string>()).c_str());
 
                 BodyMaterial material(texture, debrisTexture, textureNumShapes, debrisTextureNumShapes,
                      density, energyCapacity, debrisEnergyCapacity, emitter, sound);
@@ -592,22 +771,22 @@ Level* LoadLevel(std::string name, GameInstance* gameInstance, std::vector<std::
                  height, squareSize));
         }
 
-        std::cout << "Level: Loaded Destructible Bodies" << std::endl;
+        std::cout << "Level: Loading Debris Instances" << std::endl;
 
-        for (const auto& debrisInstanceData : levelData["debrisInstances"]) {
+        for (const auto& debrisInstanceData : levelData["debrisInstances"].get_array()) {
 
-            Vector2 position = (Vector2) {debrisInstanceData["positionX"].get<float>(), debrisInstanceData["positionY"].get<float>()};
+            Vector2 position = (Vector2) {debrisInstanceData["positionX"].as<float>(), debrisInstanceData["positionY"].as<float>()};
             b2Vec2 b2Position = {position.x * METERS_PER_PIXEL, position.y * METERS_PER_PIXEL};
 
-            float energyCapacity = debrisInstanceData["energyCapacity"].get<float>();
+            float energyCapacity = debrisInstanceData["energyCapacity"].as<float>();
             float rotation = 0;
 
-            float vertex1PositionX = debrisInstanceData["vertex1PositionX"].get<float>();
-            float vertex1PositionY = debrisInstanceData["vertex1PositionY"].get<float>();
-            float vertex2PositionX = debrisInstanceData["vertex2PositionX"].get<float>();
-            float vertex2PositionY = debrisInstanceData["vertex2PositionY"].get<float>();
-            float vertex3PositionX = debrisInstanceData["vertex3PositionX"].get<float>();
-            float vertex3PositionY = debrisInstanceData["vertex3PositionY"].get<float>();
+            float vertex1PositionX = debrisInstanceData["vertex1PositionX"].as<float>();
+            float vertex1PositionY = debrisInstanceData["vertex1PositionY"].as<float>();
+            float vertex2PositionX = debrisInstanceData["vertex2PositionX"].as<float>();
+            float vertex2PositionY = debrisInstanceData["vertex2PositionY"].as<float>();
+            float vertex3PositionX = debrisInstanceData["vertex3PositionX"].as<float>();
+            float vertex3PositionY = debrisInstanceData["vertex3PositionY"].as<float>();
 
             // Create polygon
             b2Vec2 vertices[3];
@@ -619,69 +798,74 @@ Level* LoadLevel(std::string name, GameInstance* gameInstance, std::vector<std::
             b2Polygon polygon = b2MakePolygon(&hull, COLLISION_MARGIN);
 
             // Load Material Data
-            json materialData = FindObjectByName(data["materials"], debrisInstanceData["material"]);
+            json materialData = FindObjectByName(data["materials"], debrisInstanceData["material"].as<std::string>());
             
-            Texture2D debrisTexture = LoadTexture(materialData["debrisTexture"].get<std::string>().c_str());
-            int textureNumShapes = materialData["debrisTextureNumShapes"].get<int>();
-            Emitter emitter = LoadParticleEmitter(materialData["emitter"].get<std::string>());
-            Sound sound = LoadSound((AUDIO_FOLDER + materialData["sound"].get<std::string>()).c_str());
+            Texture2D debrisTexture = LoadTexture(materialData["debrisTexture"].as<std::string>().c_str());
+            int textureNumShapes = materialData["debrisTextureNumShapes"].as<int>();
+            Emitter emitter = LoadParticleEmitter(materialData["emitter"].as<std::string>());
+            Sound sound = LoadSound((AUDIO_FOLDER + materialData["sound"].as<std::string>()).c_str());
 
             debrisInstances.push_back(new FreeDebris(worldId, position, rotation, energyCapacity, polygon, debrisTexture, 
                 textureNumShapes, emitter, sound));
         }
 
-        std::cout << "Level: Loaded Debris Instances" << std::endl;
+        std::cout << "Level: Loading Navigation Nodes" << std::endl;
+        for (const auto& navigationNodeData : levelData["navigationNodes"].get_array()) {
+            Vector2 position = {navigationNodeData["positionX"].as<float>(), navigationNodeData["positionY"].as<float>()};
+            navigationNodes.push_back(position);
+        }
+
+        std::cout << "Level: Loading Background Elements" << std::endl;
 
         // Load background elements
-        for (const auto& backgroundElementData : levelData["backgroundElements"]) {
-            Vector2 offset = {backgroundElementData["offsetX"].get<float>(), backgroundElementData["offsetY"].get<float>()};
-            float scale = backgroundElementData["scale"].get<float>();
+        for (const auto& backgroundElementData : levelData["backgroundElements"].get_array()) {
+            Vector2 offset = {backgroundElementData["offsetX"].as<float>(), backgroundElementData["offsetY"].as<float>()};
+            float scale = backgroundElementData["scale"].as<float>();
 
-            float parallax = backgroundElementData["parallax"].get<float>();
+            float parallax = backgroundElementData["parallax"].as<float>();
 
-            bool loopX = backgroundElementData["loopX"].get<bool>();
-            bool loopY = backgroundElementData["loopY"].get<bool>();
+            bool loopX = JsonGetBool(backgroundElementData["loopX"]);
+            bool loopY = JsonGetBool(backgroundElementData["loopY"]);
 
-            std::string textureName = SPRITE_FOLDER + backgroundElementData["texture"].get<std::string>();
+            std::string textureName = SPRITE_FOLDER + backgroundElementData["texture"].as<std::string>();
             Texture2D texture = LoadTexture(textureName.c_str());
 
             backgroundElements.push_back(SpriteElement(offset, scale, texture, parallax, loopX, loopY));
         }
 
         // Load foreground elements
-        for (const auto& foregroundElementData : levelData["foregroundElements"]) {
-            Vector2 offset = {foregroundElementData["offsetX"].get<float>(), foregroundElementData["offsetY"].get<float>()};
-            float scale = foregroundElementData["scale"].get<float>();
+        for (const auto& foregroundElementData : levelData["foregroundElements"].get_array()) {
+            Vector2 offset = {foregroundElementData["offsetX"].as<float>(), foregroundElementData["offsetY"].as<float>()};
+            float scale = foregroundElementData["scale"].as<float>();
 
-            float parallax = foregroundElementData["parallax"].get<float>();
+            float parallax = foregroundElementData["parallax"].as<float>();
 
-            bool loopX = foregroundElementData["loopX"].get<bool>();
-            bool loopY = foregroundElementData["loopY"].get<bool>();
+            bool loopX = JsonGetBool(foregroundElementData["loopX"]);
+            bool loopY = JsonGetBool(foregroundElementData["loopY"]);
 
-            std::string textureName = SPRITE_FOLDER + foregroundElementData["texture"].get<std::string>();
+            std::string textureName = SPRITE_FOLDER + foregroundElementData["texture"].as<std::string>();
             Texture2D texture = LoadTexture(textureName.c_str());
 
             foregroundElements.push_back(SpriteElement(offset, scale, texture, parallax, loopX, loopY));
         }
 
-        std::cout << "Level: Loaded Background Elements" << std::endl;
+        std::cout << "Level: Loading Shaders" << std::endl;
 
         Shader postProcessingShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/")
-         + levelData["postProcessingShader"].get<std::string>()).c_str());
+         + levelData["postProcessingShader"].as<std::string>()).c_str());
         Shader transitionShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/")
-         + levelData["transitionShader"].get<std::string>()).c_str());
+         + levelData["transitionShader"].as<std::string>()).c_str());
         Shader levelEndShader = LoadShader(0, (std::string(SHADER_FOLDER) + std::string(GLSL_VERSION) + std::string("/")
-         + levelData["levelEndShader"].get<std::string>()).c_str());
-
-        std::cout << "Level: Loaded Shaders" << std::endl;
+         + levelData["levelEndShader"].as<std::string>()).c_str());
 
         // Load Music
-        Music music = LoadMusicStream((std::string(AUDIO_FOLDER) + levelData["music"].get<std::string>()).c_str());
+        std::cout << "Level: Loading Music" << std::endl;
+        Music music = LoadMusicStream((std::string(AUDIO_FOLDER) + levelData["music"].as<std::string>()).c_str());
 
         Level *level = new Level(gameInstance, worldId, title, subtitle, postProcessingShader, transitionShader, levelEndShader, characters,
-             destructibleBodies, debrisInstances, backgroundElements, foregroundElements, music);
+             destructibleBodies, debrisInstances, navigationNodes, backgroundElements, foregroundElements, music);
         return level;
-    } catch (json::exception& e) {
+    } catch (const std::exception& e) {
         std::cerr << "JSON parsing error when loading level: " << e.what() << std::endl;
     } catch (...) {
         std::cerr << "Generic level loading error." << std::endl;
@@ -708,6 +892,17 @@ void Menu::EnterMenu() {
 
     time = 0.0f;
 
+    selectedOptionId.clear();
+    for (const auto& option : options) {
+        if (option.text != "Back") {
+            selectedOptionId = option.id;
+            break;
+        }
+    }
+    if (selectedOptionId.empty() && !options.empty()) {
+        selectedOptionId = options.front().id;
+    }
+
     camera.target = { 0, 0 };
     camera.offset = { (float)(float)GetScreenWidth() / 2, (float)(float)GetScreenHeight() / 2 };
     camera.rotation = 0.0f;
@@ -730,6 +925,41 @@ void Menu::Update() {
 
     if (loaded) {
         time += GetFrameTime();
+
+        auto findOptionIndex = [this](const std::string& id) {
+            for (int i = 0; i < static_cast<int>(options.size()); ++i) {
+                if (options[i].id == id) return i;
+            }
+            return -1;
+        };
+
+        int selectedOptionIndex = findOptionIndex(selectedOptionId);
+        int activatedOptionIndex = -1;
+
+        if (CheckMenuInput(MenuInputTypes::BACK)) {
+            for (int i = 0; i < static_cast<int>(options.size()); ++i) {
+                if (options[i].text == "Back") {
+                    selectedOptionId = options[i].id;
+                    activatedOptionIndex = i;
+                    break;
+                }
+            }
+        } else if (CheckMenuInput(MenuInputTypes::SELECT)) {
+            activatedOptionIndex = selectedOptionIndex;
+        } else if (selectedOptionIndex >= 0) {
+            const std::string* targetId = nullptr;
+            if (CheckMenuInput(MenuInputTypes::UP)) targetId = &options[selectedOptionIndex].up;
+            else if (CheckMenuInput(MenuInputTypes::DOWN)) targetId = &options[selectedOptionIndex].down;
+            else if (CheckMenuInput(MenuInputTypes::LEFT)) targetId = &options[selectedOptionIndex].left;
+            else if (CheckMenuInput(MenuInputTypes::RIGHT)) targetId = &options[selectedOptionIndex].right;
+
+            if (targetId && !targetId->empty() && findOptionIndex(*targetId) >= 0) {
+                selectedOptionId = *targetId;
+            }
+        }
+
+        Vector2 mouseDelta = GetMouseDelta();
+        bool mouseMoved = mouseDelta.x != 0.0f || mouseDelta.y != 0.0f;
 
         BeginTextureMode(renderTexture);
         ClearBackground(Color{0, 0, 0, 0});
@@ -765,6 +995,17 @@ void Menu::Update() {
                     imageCenterDisplacement = (Vector2){(float)(options[i].image.width / 2), (float)(options[i].image.height / 2)};
                 }
 
+                Vector2 mousePosition = GetScreenToWorld2D(GetMousePosition(), camera);
+                bool mouseHovered = CheckCollisionPointRec(mousePosition, (Rectangle){options[i].position.x - centerDisplacement.x,
+                    options[i].position.y, MeasureTextEx(font, options[i].text.c_str(), options[i].scale, 0.0f).x, options[i].scale}) ||
+                    CheckCollisionPointRec(mousePosition, (Rectangle){options[i].position.x - imageCenterDisplacement.x,
+                    options[i].position.y - imageCenterDisplacement.y, options[i].image.width * options[i].scale, options[i].image.height * options[i].scale});
+
+                if (mouseMoved && mouseHovered) {
+                    selectedOptionId = options[i].id;
+                }
+                options[i].hovered = options[i].id == selectedOptionId;
+
                 if (options[i].hovered) {
                     DrawTextureEx(options[i].image, options[i].position - imageCenterDisplacement, 0.0f, options[i].scale, options[i].hoverColor);
                     DrawTextEx(font, options[i].text.c_str(), options[i].position - centerDisplacement, options[i].scale, 0.0f, options[i].hoverColor);
@@ -776,30 +1017,23 @@ void Menu::Update() {
                     DrawTextEx(font, options[i].text.c_str(), options[i].position - centerDisplacement, options[i].scale, 0.0f, options[i].color);
                 }
 
-                // Determine if hovered
-                if (CheckCollisionPointRec(GetScreenToWorld2D(GetMousePosition(), camera), (Rectangle){options[i].position.x - centerDisplacement.x,
-                    options[i].position.y, MeasureTextEx(font, options[i].text.c_str(), options[i].scale, 0.0f).x, options[i].scale}) ||
-                    CheckCollisionPointRec(GetScreenToWorld2D(GetMousePosition(), camera), (Rectangle){options[i].position.x - imageCenterDisplacement.x,
-                    options[i].position.y - imageCenterDisplacement.y, options[i].image.width * options[i].scale, options[i].image.height * options[i].scale})) {
-                    options[i].hovered = true;
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouseHovered) {
+                    activatedOptionIndex = i;
+                }
+            }
+
+            if (activatedOptionIndex >= 0) {
+                const Option& option = options[activatedOptionIndex];
+                gameInstance->SetLoadId(option.instanceIdKey, option.instanceIdValue);
+
+                if (option.isLevel) {
+                    startLoading = true;
+                    gameInstance->SetLevel(option.screenToLoad);
                 } else {
-                    options[i].hovered = false;
+                    gameInstance->SetMenu(option.screenToLoad);
                 }
 
-                // Handle clicks
-                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && options[i].hovered) {
-                    
-                    gameInstance->SetLoadId(options[i].instanceIdKey, options[i].instanceIdValue);
-                    
-                    if (options[i].isLevel) {
-                        startLoading = true;
-                        gameInstance->SetLevel(options[i].screenToLoad);
-                    } else {
-                        gameInstance->SetMenu(options[i].screenToLoad);
-                    }
-
-                    ExitMenu();
-                }
+                ExitMenu();
             }
         }
 
@@ -833,8 +1067,8 @@ void Menu::Update() {
 // CHARACTER
 Character::Character(b2WorldId worldId, Vector2 initialPosition, Vector2 bodySize, Vector2 hurtBoxSize, float moveSpeed, float jumpForce, float maxHealth, float maxMedium,
      float mediumChargeRate, CharacterTypes characterType, MeleeWeapon equippedWeapon, Gun equippedGun, SpriteSettings spriteSettings, std::vector<Skill> availableSkills, std::unordered_map<CharacterSounds, Sound> sounds)
-    : position(initialPosition), maxHealth(maxHealth), maxMedium(maxMedium), health(maxHealth), medium(maxMedium), chargeRate(mediumChargeRate), characterType(characterType), weapon(equippedWeapon), gun(equippedGun), world(worldId), ammo(equippedGun.maxAmmo),
-    coyoteTimeCounter(0.0f), spriteSet(spriteSettings), moveSpeedPixelsPerSec(moveSpeed), jumpForcePixels(jumpForce), size(bodySize), hurtBox(hurtBoxSize), skills(availableSkills), activeSkill(availableSkills[0]), sounds(sounds)
+    : position(initialPosition), maxHealth(maxHealth), maxMedium(maxMedium), health(maxHealth), medium(0), chargeRate(mediumChargeRate), characterType(characterType), weapon(equippedWeapon), gun(equippedGun), world(worldId), ammo(equippedGun.maxAmmo),
+    coyoteTimeCounter(0.0f), spriteSet(spriteSettings), moveSpeedPixelsPerSec(moveSpeed), jumpForcePixels(jumpForce), size(bodySize), hurtBox(hurtBoxSize), skills(availableSkills), activeSkillIndicator("..."), activeSkill(availableSkills[0]), sounds(sounds)
 {   
     // 1. Define the Box2D Body Definition
     b2BodyDef bodyDef = b2DefaultBodyDef(); // Use default constructor for b2BodyDef
@@ -992,8 +1226,12 @@ void Character::Update() {
         // Check for skill input
         if (CheckInput(InputTypes::SKILL, characterType)) {
             for (int i = 0; i < skills.size(); i++) {
-                if (CheckInput(skills[i].input, characterType) && medium >= skills[i].mediumCost && !states[CharacterStates::SKILL]) {
-                    StartSkill(skills[i]);
+                if (CheckInput(skills[i].input, characterType) && !states[CharacterStates::SKILL]) {
+                    if (medium >= skills[i].mediumCost) {
+                        StartSkill(skills[i]);
+                    } else {
+                        activeSkillIndicator = "";
+                    }
                     break;
                 }
             }
@@ -1060,6 +1298,8 @@ void Character::Draw(bool animated) {
         animationState = AnimationStates::JUMP;
     } else if (CheckInput(InputTypes::LEFT, characterType) || CheckInput(InputTypes::RIGHT, characterType)) {
         animationState = AnimationStates::RUN;
+    } else if (characterType == CharacterTypes::CPU && (b2Body_GetLinearVelocity(body).x > VELOCITY_TOLERANCE / 2 || b2Body_GetLinearVelocity(body).x < -VELOCITY_TOLERANCE / 2)) {
+        animationState = AnimationStates::RUN;
     } else {
         animationState = AnimationStates::IDLE;
     }
@@ -1071,7 +1311,12 @@ void Character::Draw(bool animated) {
         currentFrame = 0;
     }
 
-    BeginShaderMode(spriteSet.shaders[animationState]);
+    if (states[CharacterStates::SKILL] || CheckInput(InputTypes::SKILL, characterType)) {
+        BeginShaderMode(spriteSet.shaders[AnimationStates::CHARGE]);
+    } else {
+        BeginShaderMode(spriteSet.shaders[animationState]);
+    }
+
     SetShaderValue(spriteSet.shaders[animationState], GetShaderLocation(spriteSet.shaders[animationState], "u_time"), &shaderTimer, SHADER_UNIFORM_FLOAT);
     if(animated) {
         DrawTextureEx(spriteSet.sprites[currentFrame + selectedIndex], (Vector2){position.x - size.x / 2.0f + spriteSet.offset.x, 
@@ -1090,13 +1335,12 @@ void Character::Draw(bool animated) {
     }
 
     //Draw skill particles
-    //if (states[CharacterStates::SKILL]) {
-        activeSkill.particles.Update();
-        activeSkill.particles.Draw();
-    //}
+    activeSkill.particles.Update(position);
+    activeSkill.particles.Draw();
 
     if (states[CharacterStates::GUN]) {
-        gun.muzzleFlash.Update();
+        gun.muzzleFlash.Update(position + 
+            (Vector2){gun.muzzleFlashPosition.x * (isFacingRight ? 1 : -1), gun.muzzleFlashPosition.y});
         gun.muzzleFlash.Draw();
     }
 }
@@ -1110,6 +1354,8 @@ void Character::MoveLeft() {
         vel.x = -moveSpeedPixelsPerSec * METERS_PER_PIXEL / weapon.slowdownFactor;
     } else if (states[CharacterStates::GUN]) {
         vel.x = -moveSpeedPixelsPerSec * METERS_PER_PIXEL / gun.slowdownFactor; // Target velocity in meters/sec
+    } else if (states[CharacterStates::SKILL]) {
+        vel.x = -moveSpeedPixelsPerSec * METERS_PER_PIXEL / activeSkill.slowdownFactor;
     } else {
         vel.x = -moveSpeedPixelsPerSec * METERS_PER_PIXEL;
     }
@@ -1129,6 +1375,8 @@ void Character::MoveRight() {
         vel.x = moveSpeedPixelsPerSec * METERS_PER_PIXEL / weapon.slowdownFactor;
     } else if (states[CharacterStates::GUN]) {
         vel.x = moveSpeedPixelsPerSec * METERS_PER_PIXEL / gun.slowdownFactor;
+    } else if (states[CharacterStates::SKILL]) {
+        vel.x = moveSpeedPixelsPerSec * METERS_PER_PIXEL / activeSkill.slowdownFactor;
     } else {
         vel.x = moveSpeedPixelsPerSec * METERS_PER_PIXEL;
     }
@@ -1148,7 +1396,6 @@ void Character::Jump() {
     b2Vec2 currentVel = b2Body_GetLinearVelocity(body);
     currentVel.y = 0.0f;
     b2Body_SetLinearVelocity(body, currentVel); // Use b2Body_SetLinearVelocity
-
     b2Vec2 impulse = {0.0f, -jumpForcePixels * METERS_PER_PIXEL * b2Body_GetMass(body)};
     b2Body_ApplyLinearImpulse(body, impulse, {0, 0}, true);
 }
@@ -1216,6 +1463,8 @@ void Character::Shoot() {
 }
 
 void Character::StartSkill(Skill skill) {
+    activeSkillIndicator = skill.name;
+
     //Apply force
     PlaySound(skill.sound);
 
@@ -1340,28 +1589,105 @@ void Level::UnloadLevel() {
 
 void Level::HandleAI() {
     for (int i = 0; i < characters.size(); i++) {
-        if (characters[i]->GetCharacterType() == CharacterTypes::CPU && characters[i]->health > 0 && !characters[i]->IsStunned()) {
+        if (characters[i]->GetCharacterType() == CharacterTypes::CPU && characters[i]->health > 0
+         && !characters[i]->IsStunned() && time > LEVEL_WAIT_TIME + CPU_WAIT_TIME) {
             //Behavior Tree
+            int orientation = 1;
 
-            //Check if player in immediate range
-            if (isFacingRight) {
-                origin = {position.x * METERS_PER_PIXEL + JITTER_TOLERANCE + size.x * METERS_PER_PIXEL / 2.0f, position.y * METERS_PER_PIXEL};
-                translation = {gun.range * METERS_PER_PIXEL, 0.0f};
-            } else {
-                origin = {position.x * METERS_PER_PIXEL - JITTER_TOLERANCE - size.x * METERS_PER_PIXEL / 2.0f, position.y * METERS_PER_PIXEL};
-                translation = {-gun.range * METERS_PER_PIXEL, 0.0f};
+            bool shouldMoveRight = false;
+            bool shouldMoveLeft = false;
+            bool shouldJump = false;
+
+            //Get vector to player
+            Vector2 playerPos = characters[0]->GetPosition();
+            Vector2 cpuPos = characters[i]->GetPosition();
+            Vector2 toPlayer = {playerPos.x - cpuPos.x, playerPos.y - cpuPos.y};
+
+            // Movement
+            if (toPlayer.x > characters[i]->GetSize().x + characters[i]->weapon.hitBox.x / 2.0f) {
+                shouldMoveRight = true;
+                orientation = 1;
+            } else if (toPlayer.x < -characters[i]->GetSize().x - characters[i]->weapon.hitBox.x / 2.0f) {
+                shouldMoveLeft = true;
+                orientation = -1;
             }
+
+            if (toPlayer.y < -characters[i]->GetSize().y / 2.0f) {
+                shouldJump = true;
+            }
+
+            // Origin
+            b2Vec2 origin = {characters[i]->GetPosition().x * METERS_PER_PIXEL + (JITTER_TOLERANCE + characters[i]->GetSize().x / 2.0f) * orientation * METERS_PER_PIXEL, characters[i]->GetPosition().y * METERS_PER_PIXEL};
+            
+            // Medium skills
+            if (characters[i]->GetMedium() >= characters[i]->GetMaxMedium() && !characters[i]->IsUsingSkill() && !characters[i]->IsAttacking() && !characters[i]->IsShooting()
+            && characters[i]->GetMedium() >= characters[i]->skills[1].mediumCost && toPlayer.x <= characters[i]->skills[1].forwardHitBox.x && toPlayer.x >= -characters[i]->skills[1].backwardHitBox.x
+            && toPlayer.y <= characters[i]->skills[1].forwardHitBox.y && toPlayer.y >= -characters[i]->skills[1].forwardHitBox.y) {
+                    characters[i]->StartSkill(characters[i]->skills[1]);
+            }
+
+            // Melee/gun attack logic
+            b2Vec2 translation = {characters[i]->weapon.hitBox.x * orientation * METERS_PER_PIXEL, 0.0f};
 
             if (b2IsValidVec2(origin) && b2IsValidVec2(translation)) {
                 RayCastContext context = {0};
                 b2World_CastRay(world, origin, translation, b2DefaultQueryFilter(), RayCastCallback, &context);
-                bool hitCharacter = HandleAttack(gun.damage, gun.energy, gun.knockback, gun.stunTime, b2Body_GetPosition(body), context.shape, true);
 
-                if (hitCharacter) {
-                    medium = std::min(maxMedium, medium + gun.mediumAffinity);
+                if (b2Shape_IsValid(context.shape)) {
+                    b2BodyId target = b2Shape_GetBody(context.shape);
+                    const char *targetName = b2Body_GetName(target);
+                    if (strcmp(targetName, "Character") == 0 && !characters[i]->IsAttacking() && !characters[i]->IsShooting() && !characters[i]->IsUsingSkill()) {
+                        characters[i]->StartMeleeAttack();
+                    }
                 }
             }
-        }
+
+            // Check if in immediate range
+            if (toPlayer.x <= characters[i]->weapon.hitBox.x && toPlayer.x >= -characters[i]->weapon.hitBox.x && 
+                toPlayer.y <= characters[i]->weapon.hitBox.y && toPlayer.y >= -characters[i]->weapon.hitBox.y && !characters[i]->IsAttacking()
+            && !characters[i]->IsShooting() && !characters[i]->IsUsingSkill()) {
+                characters[i]->StartMeleeAttack();
+            }
+
+            translation = {characters[i]->gun.range * orientation * METERS_PER_PIXEL, 0.0f};
+
+            if (b2IsValidVec2(origin) && b2IsValidVec2(translation)) {
+                RayCastContext context = {0};
+                b2World_CastRay(world, origin, translation, b2DefaultQueryFilter(), RayCastCallback, &context);
+
+                if (b2Shape_IsValid(context.shape)) {
+                    b2BodyId target = b2Shape_GetBody(context.shape);
+                    const char *targetName = b2Body_GetName(target);
+                    if (strcmp(targetName, "Character") == 0 && !characters[i]->IsShooting() && !characters[i]->IsReloading() &&
+                     characters[i]->GetAmmo() > 0 && !characters[i]->IsAttacking() && !characters[i]->IsUsingSkill()) {
+                        characters[i]->Shoot();
+                    }
+                }
+            }
+
+            // Confirm movement
+            if (shouldMoveRight) {
+                characters[i]->MoveRight();
+            } else if (shouldMoveLeft) {
+                characters[i]->MoveLeft();
+            }
+
+            if (shouldJump) {
+                characters[i]->Jump();
+            }
+
+
+            if (characters[i]->GetMedium() < characters[i]->GetMaxMedium() && !characters[i]->IsShooting() && !characters[i]->IsAttacking()
+             && !characters[i]->IsUsingSkill() && !shouldMoveLeft && !shouldMoveRight && !shouldJump) {
+                
+                if (characters[i]->GetMedium() >= characters[i]->skills[0].mediumCost){
+                    characters[i]->StartSkill(characters[i]->skills[0]);
+                } else {
+                    characters[i]->SetState(CharacterStates::CHARGE, true);
+                    characters[i]->Charge();
+                }
+            }
+         }
     }
 }
 
@@ -1375,6 +1701,8 @@ void Level::Update() {
     if (!IsMusicStreamPlaying(music)) {
         PlayMusicStream(music);
     }
+
+    UpdateMusicStream(music);
 
     if (paused) {
         SetMusicVolume(music, MUSIC_PAUSE_VOLUME);
@@ -1444,10 +1772,15 @@ void Level::Update() {
     }
 
     // Pause Input
+    bool wasPaused = paused;
     if (CheckInput(InputTypes::PAUSE, CharacterTypes::PLAYER_1)) paused = !paused;
+    if (!wasPaused && paused) pauseMenuSelection = 0;
 
     if (loaded) {
-        
+        if (player1Alive && player2Alive && time > LEVEL_WAIT_TIME) {
+            HandleAI();
+        }
+
         if (!paused) b2World_Step(world, GetFrameTime(), SUB_STEPS);
 
         for (int i = 0; i < destructibleBodies.size(); i++) {
@@ -1582,9 +1915,10 @@ void Level::Update() {
 
     // HUD
     // Define bar dimensions and padding
-    float barWidth = 300.0f;
-    float barHeight = 30.0f;
-    float padding = 10.0f;
+    float barWidth = BAR_WIDTH;
+    float barHeight = BAR_HEIGHT;
+    float padding = BAR_SPACING;
+    float textPadding = BAR_TEXT_PAD;
 
     // Iterate over all characters in the level
     for (const auto& character : characters) {
@@ -1598,23 +1932,15 @@ void Level::Update() {
                     healthPosition = { padding, padding };
                     mediumPosition = { padding, padding + barHeight + padding };
                     break;
-                case CharacterTypes::PLAYER_2:
-                    healthPosition = { (float)GetScreenWidth() - barWidth - padding, padding };
-                    mediumPosition = { (float)GetScreenWidth() - barWidth - padding, padding + barHeight + padding };
-                    break;
-                case CharacterTypes::CPU:
-                    healthPosition = { (float)GetScreenWidth() - barWidth - padding, padding };
-                    mediumPosition = { (float)GetScreenWidth() - barWidth - padding, padding + barHeight + padding };
                 default:
-                    // Default to top-left if type is unknown
-                    healthPosition = { padding, padding };
-                    mediumPosition = { padding, padding + barHeight + padding };
+                    healthPosition = { (float)GetScreenWidth() - barWidth - padding, padding };
+                    mediumPosition = { (float)GetScreenWidth() - barWidth - padding, padding + barHeight + padding };
                     break;
             }
 
-            int health = character->health;
+            int health = character->GetHealth();
             int mxHealth = character->GetMaxHealth();
-            int medium = character->medium;
+            int medium = character->GetMedium();
             int mxMedium = character->GetMaxMedium();
 
             // Draw background for health bar
@@ -1632,13 +1958,13 @@ void Level::Update() {
                 float ammoBarFill = (float)character->GetAmmo() / character->gun.maxAmmo * barWidth;
                 DrawRectangle(ammoPosition.x, ammoPosition.y, ammoBarFill, barHeight, AMMO_COLOR);
                 // Draw Ammo Text
-                DrawTextEx(font, TextFormat("AMMO: %d/%d", character->GetAmmo(), character->gun.maxAmmo), ammoPosition, SUBTEXT_SIZE, 0.0f, WHITE);
+                DrawTextEx(font, TextFormat("AMMO: %d/%d", character->GetAmmo(), character->gun.maxAmmo), {ammoPosition.x + textPadding, ammoPosition.y}, SUBTEXT_SIZE, 0.0f, WHITE);
             } else {
-                DrawTextEx(font, "RELOADING...", {mediumPosition.x, mediumPosition.y + barHeight + padding}, SUBTEXT_SIZE, 0.0f, RED);
+                DrawTextEx(font, "RELOADING...", {mediumPosition.x + textPadding, mediumPosition.y + barHeight + padding}, SUBTEXT_SIZE, 0.0f, RED);
             }
             
             // Draw health text
-            DrawTextEx(font, TextFormat("HP: %d/%d", health, mxHealth), healthPosition, SUBTEXT_SIZE, 0.0f, WHITE);
+            DrawTextEx(font, TextFormat("HP: %d/%d", health, mxHealth), {healthPosition.x + textPadding, healthPosition.y}, SUBTEXT_SIZE, 0.0f, WHITE);
 
             // Draw background for medium bar
             DrawRectangle(mediumPosition.x, mediumPosition.y, barWidth, barHeight, DARKGRAY);
@@ -1647,7 +1973,30 @@ void Level::Update() {
             DrawRectangle(mediumPosition.x, mediumPosition.y, mediumBarFill, barHeight, MEDIUM_COLOR);
             
             // Draw medium text
-            DrawTextEx(font, TextFormat("MEDIUM: %d/%d", medium, mxMedium), mediumPosition, SUBTEXT_SIZE, 0.0f, WHITE);
+            DrawTextEx(font, TextFormat("MEDIUM: %d/%d", medium, mxMedium), {mediumPosition.x + textPadding, mediumPosition.y}, SUBTEXT_SIZE, 0.0f, WHITE);
+        
+            // Skill Indicator
+            Vector2 skillIndicatorPosition;
+
+            // Determine position based on character type
+            switch (character->GetCharacterType()) {
+                case CharacterTypes::PLAYER_1:
+                    skillIndicatorPosition = { padding, (float)GetScreenHeight() - barHeight - padding };
+                    break;
+                default:
+                    skillIndicatorPosition = { (float)GetScreenWidth() - barWidth - padding, (float)GetScreenHeight() - barHeight - padding };
+                    break;
+            }
+
+            // Draw skill indicator background
+            DrawRectangle(skillIndicatorPosition.x, skillIndicatorPosition.y, barWidth, barHeight, SKILL_INDICATOR_COLOR);
+
+            // Draw skill text
+            if (character->GetActiveSkillIndicator() != "") {
+                DrawTextEx(font, character->GetActiveSkillIndicator().c_str(), {skillIndicatorPosition.x + textPadding, skillIndicatorPosition.y}, SUBTEXT_SIZE, 0.0f, WHITE);
+            } else {
+                DrawTextEx(font, "NOT ENOUGH MEDIUM", {skillIndicatorPosition.x + textPadding, skillIndicatorPosition.y}, SUBTEXT_SIZE, 0.0f, RED);
+            }
         }
     }
     
@@ -1658,34 +2007,42 @@ void Level::Update() {
         DrawTextEx(font, "PAUSED", (Vector2){(float)GetScreenWidth() / 2 - MeasureTextEx(font, "PAUSED",
                     PAUSE_TITLE_SIZE, 0.0f).x / 2, ((float)GetScreenHeight() / 2) - PAUSE_OPTION_SPACING}, PAUSE_TITLE_SIZE, 0.0f, WHITE);
 
+        if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_DOWN)) {
+            pauseMenuSelection = 1 - pauseMenuSelection;
+        }
+        int activatedPauseOption = IsKeyPressed(KEY_ENTER) ? pauseMenuSelection : -1;
+        Vector2 pauseMouseDelta = GetMouseDelta();
+        bool pauseMouseMoved = pauseMouseDelta.x != 0.0f || pauseMouseDelta.y != 0.0f;
+
         // Resume button
         Vector2 resumeButtonPosition = (Vector2) {(float)GetScreenWidth() / 2, ((float)GetScreenHeight() / 2) + PAUSE_OPTION_SPACING} - MeasureTextEx(font, "Resume", SUBTEXT_SIZE, 0.0f) / 2;
-        if (CheckCollisionPointRec(GetMousePosition(), (Rectangle){resumeButtonPosition.x, resumeButtonPosition.y,
-            MeasureTextEx(font, "Resume", SUBTEXT_SIZE, 0.0f).x, SUBTEXT_SIZE})) {
+        bool resumeHovered = CheckCollisionPointRec(GetMousePosition(), (Rectangle){resumeButtonPosition.x, resumeButtonPosition.y,
+            MeasureTextEx(font, "Resume", SUBTEXT_SIZE, 0.0f).x, SUBTEXT_SIZE});
+        if (pauseMouseMoved && resumeHovered) pauseMenuSelection = 0;
+        if (pauseMenuSelection == 0) {
                 DrawTextEx(font, "Resume", resumeButtonPosition, SUBTEXT_SIZE, 0.0f, HOVER_COLOR);
-                
-                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    paused = false;
-                }
-
         } else {
             DrawTextEx(font, "Resume", resumeButtonPosition, SUBTEXT_SIZE, 0.0f, WHITE);
         }
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && resumeHovered) activatedPauseOption = 0;
 
         // Menu button
         Vector2 menuButtonPosition = (Vector2) {(float)GetScreenWidth() / 2, ((float)GetScreenHeight() / 2) + PAUSE_OPTION_SPACING * 2} - MeasureTextEx(font, "Menu", SUBTEXT_SIZE, 0.0f) / 2;
-        if (CheckCollisionPointRec(GetMousePosition(), (Rectangle){menuButtonPosition.x, menuButtonPosition.y, 
-            MeasureTextEx(font, "Menu", SUBTEXT_SIZE, 0.0f).x, SUBTEXT_SIZE})) {
-                
+        bool pauseMenuHovered = CheckCollisionPointRec(GetMousePosition(), (Rectangle){menuButtonPosition.x, menuButtonPosition.y,
+            MeasureTextEx(font, "Menu", SUBTEXT_SIZE, 0.0f).x, SUBTEXT_SIZE});
+        if (pauseMouseMoved && pauseMenuHovered) pauseMenuSelection = 1;
+        if (pauseMenuSelection == 1) {
             DrawTextEx(font, "Menu", menuButtonPosition, SUBTEXT_SIZE, 0.0f, HOVER_COLOR);
-            
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                DrawLoadingScreen();
-                gameInstance->SetMenu(gameInstance->startingMenu);
-            }
-
         } else {
             DrawTextEx(font, "Menu", menuButtonPosition, SUBTEXT_SIZE, 0.0f, WHITE);
+        }
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && pauseMenuHovered) activatedPauseOption = 1;
+
+        if (activatedPauseOption == 0) {
+            paused = false;
+        } else if (activatedPauseOption == 1) {
+            DrawLoadingScreen();
+            gameInstance->SetMenu(gameInstance->startingMenu);
         }
     }
 
@@ -1710,17 +2067,12 @@ void Level::Update() {
 
         // Menu button
         Vector2 menuButtonPosition = (Vector2) {(float)GetScreenWidth() / 2, ((float)GetScreenHeight() / 2) + PAUSE_OPTION_SPACING * 2} - MeasureTextEx(font, "Menu", SUBTEXT_SIZE, 0.0f) / 2;
-        if (CheckCollisionPointRec(GetMousePosition(), (Rectangle){menuButtonPosition.x, menuButtonPosition.y, 
-            MeasureTextEx(font, "Menu", SUBTEXT_SIZE, 0.0f).x, SUBTEXT_SIZE})) {
-                
-            DrawTextEx(font, "Menu", menuButtonPosition, SUBTEXT_SIZE, 0.0f, HOVER_COLOR);
-            
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                DrawLoadingScreen();
-                gameInstance->SetMenu(gameInstance->startingMenu);
-            }
-        } else {
-            DrawTextEx(font, "Menu", menuButtonPosition, SUBTEXT_SIZE, 0.0f, WHITE);
+        bool endMenuHovered = CheckCollisionPointRec(GetMousePosition(), (Rectangle){menuButtonPosition.x, menuButtonPosition.y,
+            MeasureTextEx(font, "Menu", SUBTEXT_SIZE, 0.0f).x, SUBTEXT_SIZE});
+        DrawTextEx(font, "Menu", menuButtonPosition, SUBTEXT_SIZE, 0.0f, HOVER_COLOR);
+        if (((CheckMenuInput(MenuInputTypes::SELECT) || CheckMenuInput(MenuInputTypes::BACK)) && levelEndTime > LEVEL_END_COOLDOWN) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && endMenuHovered) ) {
+            DrawLoadingScreen();
+            gameInstance->SetMenu(gameInstance->startingMenu);
         }
 
         EndTextureMode();
@@ -2121,7 +2473,7 @@ void DestructibleBody::Draw() {
     free(shapes);
     
     //Update emitters
-    material.emitter.Update();
+    material.emitter.Update(position);
     material.emitter.Draw();
 }
 
@@ -2129,10 +2481,6 @@ void DestructibleBody::DestroyShape(b2ShapeId shape) {
     // Create debris in place of to-be-destroyed shape
     b2Vec2 debrisVertices[3];
     b2Polygon polygonShape = b2Shape_GetPolygon(shape);
-
-    // Start emitting particles
-    //destroyedParticles->config.origin = position;
-    //Emitter_Burst(destroyedParticles);
 
     for (int j = 0; j < 3; j++) {
         debrisVertices[j] = {polygonShape.vertices[j].x - polygonShape.centroid.x, polygonShape.vertices[j].y - polygonShape.centroid.y};
@@ -2248,7 +2596,7 @@ void Debris::Update() {
 }
 
 void FreeDebris::Draw() {
-    emitter.Update();
+    emitter.Update(position);
     emitter.Draw();
 
     b2Vec2 b2Position = b2Body_GetPosition(body);
@@ -2342,28 +2690,29 @@ void Emitter::Start(Vector2 initialPosition, bool flipX, bool flipY) {
         flipYMuliplier = 1;
     }
 
-    for (int i = 0; i < numParticles; i++)
-    {
-        positions.push_back(initialPosition);
-        velocities.push_back((Vector2){RandomFloatRange(velocityMin.x, velocityMax.x), RandomFloatRange(velocityMin.y, velocityMax.y)});
-        rotations.push_back(RandomFloatRange(rotationMin, rotationMax));
-        scales.push_back(RandomFloatRange(scaleMin, scaleMax));
-        lifetimes.push_back(RandomFloatRange(lifetimeMin, lifetimeMax));
-        colors.push_back((Color){(unsigned char) RandomFloatRange(colorBound1.r, colorBound2.r), (unsigned char) RandomFloatRange(colorBound1.g, colorBound2.g), 
-            (unsigned char )RandomFloatRange(colorBound1.b, colorBound2.b), (unsigned char) RandomFloatRange(colorBound1.a, colorBound2.a)});
-    }
-}
+    emissionTime = 0.0f;
 
-void Emitter::Update() {
-    if (positions.size() == 0) {
-        return;
+    if (emissionTotalTime == 0.0f) {
+        for (int i = 0; i < numParticles; i++)
+        {
+            positions.push_back(initialPosition);
+            velocities.push_back((Vector2){RandomFloatRange(velocityMin.x, velocityMax.x), RandomFloatRange(velocityMin.y, velocityMax.y)});
+            rotations.push_back(RandomFloatRange(rotationMin, rotationMax));
+            scales.push_back(RandomFloatRange(scaleMin, scaleMax));
+            lifetimes.push_back(RandomFloatRange(lifetimeMin, lifetimeMax));
+            colors.push_back((Color){(unsigned char) RandomFloatRange(colorBound1.r, colorBound2.r), (unsigned char) RandomFloatRange(colorBound1.g, colorBound2.g), 
+                (unsigned char)RandomFloatRange(colorBound1.b, colorBound2.b), (unsigned char) RandomFloatRange(colorBound1.a, colorBound2.a)});
+        }
     }
     
-    // Update particle positions
-    for (int i = 0; i < numParticles; i++) {
-        if (lifetimes[i] > 0.0f) {
-            float dt = GetFrameTime();
+}
 
+void Emitter::Update(Vector2 position) {
+    float dt = GetFrameTime();
+    
+    // Update particle positions
+    for (int i = 0; i < positions.size(); i++) {
+        if (lifetimes[i] > 0.0f) {
             positions[i].x += velocities[i].x * dt * flipXMultiplier;
             positions[i].y += velocities[i].y * dt * flipYMuliplier;
             velocities[i].x += acceleration.x * dt * flipXMultiplier;
@@ -2371,20 +2720,30 @@ void Emitter::Update() {
             lifetimes[i] -= dt;
         }
     }
+
+    if (emissionTime < emissionTotalTime) {
+        emissionTime += dt;
+        int particlesToEmit = numParticles / emissionTotalTime;
+        for (int i = 0; i < 5; i++) {
+            positions.push_back(position);
+            velocities.push_back((Vector2){RandomFloatRange(velocityMin.x, velocityMax.x), RandomFloatRange(velocityMin.y, velocityMax.y)});
+            rotations.push_back(RandomFloatRange(rotationMin, rotationMax));
+            scales.push_back(RandomFloatRange(scaleMin, scaleMax));
+            lifetimes.push_back(RandomFloatRange(lifetimeMin, lifetimeMax));
+            colors.push_back((Color){(unsigned char) RandomFloatRange(colorBound1.r, colorBound2.r), (unsigned char) RandomFloatRange(colorBound1.g, colorBound2.g), 
+                (unsigned char)RandomFloatRange(colorBound1.b, colorBound2.b), (unsigned char) RandomFloatRange(colorBound1.a, colorBound2.a)});
+    }
+    }
 }
 
 void Emitter::Draw() {
-    if (positions.size() == 0) {
-        return;
-    }
-
-    BeginShaderMode(shader);
-    for (int i = 0; i < numParticles; i++) {
+    //BeginShaderMode(shader);
+    for (int i = 0; i < positions.size(); i++) {
         if (lifetimes[i] > 0.0f) {
             DrawTextureEx(texture, positions[i], rotations[i], scales[i], colors[i]);
         }
     }
-    EndShaderMode();
+    //EndShaderMode();
 }
 
 // GAME INSTANCE
@@ -2393,10 +2752,13 @@ GameInstance::GameInstance(std::string startingMenu) : startingMenu(startingMenu
 
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     SetConfigFlags(FLAG_VSYNC_HINT);
+    SetConfigFlags(FLAG_WINDOW_TOPMOST | FLAG_WINDOW_UNDECORATED);
 
     SetTraceLogLevel(LOG_WARNING);
 
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, GAME_NAME);
+
+    ToggleFullscreen();
 
     InitAudioDevice();
 

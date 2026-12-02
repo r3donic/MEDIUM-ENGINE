@@ -14,13 +14,14 @@
 #include <cstring>
 #include <numeric>
 #include <fstream>
-#include "json.hpp"
 #include <thread>
+#include <glaze/json.hpp>
+#include <string.h>
 
 // for convenience
-using json = nlohmann::json;
+using json = glz::generic_json<>;
 
-#define GAME_NAME "LYSIS:STRIFE"
+#define GAME_NAME "LYSIS"
 
 // Define a conversion factor from pixels to Box2D units (meters)
 #define PIXELS_PER_METER 120.0f
@@ -57,6 +58,11 @@ using json = nlohmann::json;
 #define DEFAULT_FRICTION 0.5f
 #define DEFAULT_RESTITUTION 0.0f
 
+#define BAR_WIDTH 300.0f
+#define BAR_HEIGHT 30.0f
+#define BAR_SPACING 10.0f
+#define BAR_TEXT_PAD 5.0f
+
 #define MENU_BG_COLOR Color{ 0, 0, 0, 255 }
 #define PAUSE_BG_COLOR Color{ 0, 0, 0, 200 }
 #define TITLE_COLOR Color{ 255, 255, 255, 255 }
@@ -66,6 +72,7 @@ using json = nlohmann::json;
 #define HEALTH_COLOR Color{ 0, 255, 0, 122 }
 #define MEDIUM_COLOR Color{ 0, 0, 255, 122 }
 #define AMMO_COLOR Color{ 255, 0, 0, 122 }
+#define SKILL_INDICATOR_COLOR Color{ 0, 0, 0, 200 }
 
 #define HOVER_ALPHA_SHIFT 0.5f
 #define SUBTEXT_SIZE 32
@@ -88,9 +95,17 @@ using json = nlohmann::json;
 
 #define GLSL_VERSION "330"
 
-#define LEVEL_WAIT_TIME 3.0f
+#define LEVEL_WAIT_TIME 3.5f
+#define CPU_WAIT_TIME 2.5f
+#define LEVEL_END_COOLDOWN 1.5f
 
 #define MUSIC_PAUSE_VOLUME 0.25f
+
+#define LEFT_STICK_DEADZONE_X 0.1f
+#define LEFT_STICK_DEADZONE_Y 0.1f
+#define RIGHT_STICK_DEADZONE_X 0.1f
+#define RIGHT_STICK_DEADZONE_Y 0.1f
+#define TRIGGER_DEADZONE -0.9f
 
 // Forward declarations
 class Debris;
@@ -129,10 +144,11 @@ struct Option {
 public:
     Option(Vector2 position, Vector2 hoverImagePosition, Vector2 subtextPosition, float scale, float hoverImageScale, std::string text, std::string subtext, 
         Texture2D image, Texture2D hoverImage, std::string screenToLoad, bool isLevel, bool centered, Color color, Color hoverColor, 
+        std::string id, std::string up, std::string down, std::string left, std::string right,
         std::string instanceIdKey, std::string instanceIdValue)
      : position(position), hoverImagePosition(hoverImagePosition), subtextPosition(subtextPosition), scale(scale), hoverImageScale(hoverImageScale), text(text), subtext(subtext), image(image), hoverImage(hoverImage), 
      isLevel(isLevel), screenToLoad(screenToLoad), centered(centered), color(color), hoverColor(hoverColor), instanceIdKey(instanceIdKey), 
-     instanceIdValue(instanceIdValue) {};
+     instanceIdValue(instanceIdValue), id(id), up(up), down(down), left(left), right(right) {};
 
     Vector2 position;
     Vector2 hoverImagePosition;
@@ -158,6 +174,12 @@ public:
 
     std::string instanceIdKey;
     std::string instanceIdValue;
+
+    std::string id;
+    std::string up;
+    std::string down;
+    std::string left;
+    std::string right;
 };
 
 class Menu {
@@ -200,6 +222,7 @@ private:
     float time;
 
     Music music;
+    std::string selectedOptionId;
 };
 
 enum struct AnimationStates {
@@ -290,18 +313,28 @@ enum struct InputTypes {
     SHOOT,
     CHARGE,
     SKILL,
-    PAUSE
+    PAUSE,
+    SELECT
+};
+
+enum struct MenuInputTypes {
+    UP,
+    DOWN,
+    LEFT,
+    RIGHT,
+    SELECT,
+    BACK
 };
 
 class Emitter {
     public:
     Emitter(Shader shader, Texture2D texture, Vector2 velocityMin, Vector2 velocityMax, Vector2 acceleration, float scaleMin, float scaleMax, float lifetimeMin,
-         float lifetimeMax, float rotationMin, float rotationMax, int numParticles, Color colorBound1, Color colorBound2)
+         float lifetimeMax, float emissionTotalTime, float rotationMin, float rotationMax, int numParticles, Color colorBound1, Color colorBound2)
           : shader(shader), texture(texture), velocityMax(velocityMax), velocityMin(velocityMin), acceleration(acceleration), scaleMin(scaleMin), scaleMax(scaleMax),
-           lifetimeMin(lifetimeMin), lifetimeMax(lifetimeMax), rotationMin(rotationMin), rotationMax(rotationMax), numParticles(numParticles), colorBound1(colorBound1), colorBound2(colorBound2) {};
+           lifetimeMin(lifetimeMin), lifetimeMax(lifetimeMax), emissionTime(0.0f), emissionTotalTime(emissionTotalTime), rotationMin(rotationMin), rotationMax(rotationMax), numParticles(numParticles), colorBound1(colorBound1), colorBound2(colorBound2) {};
 
     void Start(Vector2 initialPosition, bool flipX, bool flipY);
-    void Update();
+    void Update(Vector2 position);
     void Draw();
 
     private:
@@ -317,6 +350,9 @@ class Emitter {
 
     float lifetimeMin;
     float lifetimeMax;
+
+    float emissionTotalTime;
+    float emissionTime;
 
     float rotationMin;
     float rotationMax;
@@ -338,11 +374,12 @@ class Emitter {
 };
 
 struct Skill {
-    Skill(Vector2 force, Vector2 upHitBox, Vector2 downHitBox, Vector2 forwardHitBox, Vector2 backwardHitBox, float energy, float damage, float mediumCost, float knockback,
+    Skill(std::string name, Vector2 force, Vector2 upHitBox, Vector2 downHitBox, Vector2 forwardHitBox, Vector2 backwardHitBox, float energy, float damage, float mediumCost, float knockback,
         float windupTime, float activeTime, float recoveryTime, float stunTime, float slowdownFactor, AnimationStates animationState, InputTypes input, Emitter particles, Sound sound) 
-    : force(force), upHitBox(upHitBox), downHitBox(downHitBox), forwardHitBox(forwardHitBox), backwardHitBox(backwardHitBox), energy(energy), damage(damage), mediumCost(mediumCost), knockback(knockback), 
+    : name(name), force(force), upHitBox(upHitBox), downHitBox(downHitBox), forwardHitBox(forwardHitBox), backwardHitBox(backwardHitBox), energy(energy), damage(damage), mediumCost(mediumCost), knockback(knockback), 
     windupTime(windupTime), activeTime(activeTime), recoveryTime(recoveryTime), stunTime(stunTime), slowdownFactor(slowdownFactor), animationState(animationState), input(input), particles(particles), sound(sound) {}
-    
+    std::string name;
+
     Vector2 force;
 
     Vector2 upHitBox;
@@ -434,11 +471,13 @@ public:
 
     // Public getters for character state if needed by external classes
     Vector2 GetPosition() const { return position; }
-    Rectangle GetRect() const { return rect; }
+    Vector2 GetSize() const { return size; }
     b2BodyId GetBodyId() const { return body; }
 
     float GetMaxHealth() const { return maxHealth; }
     float GetMaxMedium() const { return maxMedium; }
+    float GetHealth() const { return health; }
+    float GetMedium() const { return medium; }
     int GetAmmo() const { return ammo; }
 
     CharacterTypes GetCharacterType() const { return characterType; }
@@ -448,8 +487,11 @@ public:
     bool IsShooting() const { return states.at(CharacterStates::GUN); }
     bool IsReloading() const { return states.at(CharacterStates::RELOAD); }
     bool IsStunned() const { return states.at(CharacterStates::STUN); }
+    bool IsFacingRight() const { return isFacingRight; }
+    bool IsGrounded();
 
     Skill GetActiveSkill() const { return activeSkill; }
+    std::string GetActiveSkillIndicator() const { return activeSkillIndicator; }
 
     MeleeWeapon weapon;
     Gun gun;
@@ -461,6 +503,16 @@ public:
     // Setters
     void SetPosition(Vector2 newPosition);
     void SetStun(float stunTime);
+    void SetState(CharacterStates state, bool value) { states[state] = value; }
+
+    // Actions
+    void MoveLeft();
+    void MoveRight();
+    void Jump();
+    void Shoot();
+    void Charge();
+    void StartMeleeAttack();
+    void StartSkill(Skill skill);
 
 private:
     b2WorldId world;
@@ -482,6 +534,7 @@ private:
     float maxMedium;
     float chargeRate;
     Skill activeSkill;
+    std::string activeSkillIndicator;
     int ammo;
     
     std::unordered_map<CharacterStates, float> timers;
@@ -499,17 +552,8 @@ private:
     AnimationStates animationState;
     SpriteSettings spriteSet;
 
-    bool IsGrounded();
-    
-    void MoveLeft();
-    void MoveRight();
-    void Jump();
-    void Shoot();
-    void StartMeleeAttack();
     void ProcessMeleeAttack();
-    void StartSkill(Skill skill);
     void ProcessSkill();
-    void Charge();
 };
 
 Vector2 GetCameraPosition(std::vector<Character*> characters, Vector2 initialPosition);
@@ -664,6 +708,7 @@ private:
 
     bool loaded = true;
     bool paused = false;
+    int pauseMenuSelection = 0;
 
     float time;
     float levelEndTime;
@@ -684,6 +729,13 @@ public:
     Font font;
 
     void SetLoadId(std::string key, std::string value) { loadIds[key] = value; }
+    std::string GetLoadId(std::string key) { 
+        if (loadIds.find(key) != loadIds.end()) {
+            return loadIds[key]; 
+        } else {
+            return ""; // Return an empty string if the key doesn't exist
+        }
+    }
     void Update();
     void SetMenu(std::string name);
     void SetLevel(std::string name);
